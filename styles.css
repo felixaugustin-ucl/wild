@@ -267,6 +267,12 @@ body.has-scrolled .logo-hero {
   opacity: 0;
 }
 
+body.is-faq-active .year-header {
+  opacity: 0 !important;
+  pointer-events: none;
+  visibility: hidden;
+}
+
 .faq-list {
   position: sticky;
   top: 0;
@@ -597,6 +603,11 @@ body.is-hero-glitch-quiet .year-header::after {
 }
 
 body.has-scrolled .join-button {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.is-cta-revealed .join-button {
   opacity: 1;
   pointer-events: auto;
 }
