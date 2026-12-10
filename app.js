@@ -299,7 +299,7 @@ const updateScrollState = () => {
     const rect = faqSection.getBoundingClientRect();
     const distance = Math.max(1, faqSection.offsetHeight - window.innerHeight);
     const faqProgress = Math.max(0, Math.min(1, -rect.top / distance));
-    const faqEntered = rect.top < window.innerHeight;
+    const faqEntered = rect.top <= window.innerHeight + 1;
     document.body.classList.toggle("is-faq-active", faqEntered);
     if (faqEntered) {
       document.body.classList.add("is-faq-active");
@@ -364,11 +364,14 @@ function scheduleHeroGlitch() {
 
 scheduleHeroGlitch();
 
-window.addEventListener("pointerdown", () => {
+const revealJoinButton = () => {
   document.body.classList.add("is-cta-revealed");
   const joinButton = document.querySelector("#join-button");
   if (joinButton) joinButton.style.opacity = "1";
-}, { passive: true });
+};
+
+window.addEventListener("pointermove", revealJoinButton, { passive: true });
+window.addEventListener("touchstart", revealJoinButton, { passive: true });
 
 joinButton.addEventListener("click", () => {
   joinDialog.showModal();
