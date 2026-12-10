@@ -323,11 +323,12 @@ const updateScrollState = () => {
         ? String(endingProgress)
         : document.body.classList.contains("is-cta-revealed") ? "1" : "0";
       joinButton.style.pointerEvents = "auto";
-      joinButton.style.left = "50%";
       if (endingProgress < 0.001) {
         joinButton.style.top = "auto";
         joinButton.style.bottom = "32px";
-        joinButton.style.transform = "translateX(-50%)";
+        joinButton.style.left = "auto";
+        joinButton.style.right = "32px";
+        joinButton.style.transform = "none";
         joinButton.style.removeProperty("width");
         joinButton.style.removeProperty("height");
         joinButton.style.removeProperty("font-size");
@@ -335,6 +336,8 @@ const updateScrollState = () => {
         joinButton.style.bottom = "auto";
         const centerOffset = endingProgress * 50;
         joinButton.style.top = `${100 - centerOffset}%`;
+        joinButton.style.left = "50%";
+        joinButton.style.right = "auto";
         joinButton.style.transform = "translate(-50%, -50%)";
         joinButton.style.removeProperty("width");
         joinButton.style.removeProperty("height");

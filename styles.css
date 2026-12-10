@@ -118,7 +118,7 @@ body.has-scrolled .header-logo {
 .scroll-nudge {
   position: absolute;
   left: 50%;
-  bottom: clamp(132px, 18vh, 168px);
+  bottom: clamp(250px, 34vh, 340px);
   z-index: 30;
   color: rgb(255 255 255 / 62%);
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -583,10 +583,11 @@ body.is-hero-glitch-quiet .year-header::after {
 
 .join-button {
   position: fixed;
-  left: 50%;
+  left: auto;
+  right: 32px;
   bottom: 32px;
   z-index: 30;
-  transform: translateX(-50%);
+  transform: none;
   min-width: 145px;
   min-height: 44px;
   padding: 0 18px;
@@ -614,7 +615,7 @@ body.is-cta-revealed .join-button {
 }
 
 .join-button:hover {
-  transform: translateX(-50%) translateY(-2px);
+  transform: translateY(-2px);
   background: #000;
   color: var(--button);
   box-shadow: inset 0 0 0 1px var(--button);
