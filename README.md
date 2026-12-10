@@ -26,8 +26,8 @@ npm run build
 npm run deploy
 ```
 
-Do not set the Cloudflare Pages deploy command to `npx wrangler deploy`.
-Pages deployments must use `npx wrangler pages deploy dist`.
+The repository is now configured as a Worker with static assets. Keep the build
+command as `npm run build` and the deploy command as `npx wrangler deploy`.
 
 ## Cloudflare D1 and manual confirmation
 

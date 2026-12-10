@@ -10,6 +10,9 @@ find . -mindepth 1 -maxdepth 1 \
   ! -name dist \
   ! -name node_modules \
   ! -name .env \
+  ! -name src \
+  ! -name package.json \
+  ! -name wrangler.toml \
   ! -name registrations.csv \
   ! -name server.rb \
   ! -name Gemfile \
