@@ -26,41 +26,6 @@ function constantTimeMatch(a, b) {
   return result === 0;
 }
 
-async function sendTwilio(env, phone) {
-  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN) {
-    return { sent: false, reason: "Twilio not configured" };
-  }
-
-  const hasWhatsApp = Boolean(env.TWILIO_WHATSAPP_FROM);
-  const sender = env.TWILIO_WHATSAPP_FROM || env.TWILIO_FROM_PHONE;
-  if (!sender) return { sent: false, reason: "Twilio sender not configured" };
-
-  const message = env.CONFIRMATION_SMS_TEMPLATE ||
-    "Deine Teilnahme ist bestaetigt. Wir freuen uns auf dich!";
-  const url = `https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Messages.json`;
-  const form = new URLSearchParams({
-    From: hasWhatsApp ? `whatsapp:${sender.replace(/^whatsapp:/, "")}` : sender,
-    To: hasWhatsApp ? `whatsapp:${phone}` : phone,
-    Body: message
-  });
-
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`)}`
-      },
-      body: form
-    });
-    if (!response.ok) {
-      return { sent: false, reason: "Twilio rejected the message", status: response.status };
-    }
-    return { sent: true };
-  } catch (error) {
-    return { sent: false, reason: error.message };
-  }
-}
-
 export async function onRequestPost(context) {
   if (!context.env.DB) return json({ ok: false, error: "Database not configured" }, 503);
 
@@ -96,8 +61,19 @@ export async function onRequestPost(context) {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(id, createdAt, firstName, lastName, phone, slot, amount, status, confirmedAt).run();
 
-  const notification = confirmed ? await sendTwilio(context.env, phone) : null;
-  return json({ ok: true, id, status, notification }, 201);
+  const whatsappNumber = phone.replace(/\D/g, "");
+  const whatsappMessage = encodeURIComponent(
+    confirmed
+      ? "Deine Teilnahme ist bestätigt. Wir freuen uns auf dich!"
+      : "Danke für deine Anmeldung. Wir bestätigen deine Teilnahme persönlich."
+  );
+  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`;
+  return json({
+    ok: true,
+    id,
+    status,
+    manualConfirmationUrl: whatsappUrl
+  }, 201);
 }
 
 export async function onRequestGet(context) {
