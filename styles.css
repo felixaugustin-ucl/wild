@@ -118,7 +118,7 @@ body.has-scrolled .header-logo {
 .scroll-nudge {
   position: absolute;
   left: 50%;
-  bottom: clamp(64px, 10vh, 96px);
+  bottom: clamp(132px, 18vh, 168px);
   z-index: 30;
   color: rgb(255 255 255 / 62%);
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
