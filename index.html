@@ -1,226 +1,145 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#2b2b2b">
-    <title>Jura / October 2026</title>
-    <link rel="stylesheet" href="styles.css?v=12">
-    <script src="app.js?v=44" defer></script>
+    <meta name="theme-color" content="#171717">
+    <title>bin dabei</title>
+    <link rel="stylesheet" href="styles.css?v=101">
+    <script type="module" src="app.js?v=134"></script>
   </head>
   <body>
-    <section class="auth-gate" id="auth-gate" aria-labelledby="gate-title">
-      <div class="auth-gate-content">
-        <h1 id="gate-title">Jura</h1>
-        <button class="button button-dark" id="gate-sign-in" type="button">Sign in</button>
-      </div>
-    </section>
-    <div id="trip-shell" hidden>
-    <header class="topbar">
-      <div class="topbar-main">
-        <a class="wordmark" href="?view=dashboard" aria-label="Jura trip home">Jura<span> / 26</span></a>
-        <div class="account-control" id="account-control">
-          <button class="member-avatar" id="member-avatar" type="button" aria-label="Edit your IBAN">?</button>
-          <span id="signed-in-as" hidden></span>
-          <button class="button button-quiet" id="sign-in-button" type="button">Sign in</button>
-          <button class="button button-quiet" id="sign-out-button" type="button" hidden>Sign out</button>
+    <main class="start-page">
+      <section class="logo-hero" aria-label="Wild">
+        <div class="logo-glitch-shell">
+          <canvas class="crt-snow" id="crt-snow" aria-hidden="true"></canvas>
+          <canvas class="logo-hero-canvas" id="crt-canvas" width="1536" height="1024" aria-label="Wild with CRT glow and flicker"></canvas>
+          <a class="scroll-nudge" href="#rifle-section" aria-label="Nach unten scrollen">
+            <img src="arrow-icon.png" alt="" aria-hidden="true">
+          </a>
         </div>
-      </div>
-      <nav class="section-nav" aria-label="Page sections">
-        <a href="?view=accounts"><span class="section-nav-icon" aria-hidden="true"><img src="wallet.jpg" alt=""></span><span>Accounts</span><span class="section-nav-arrow" aria-hidden="true"><img src="arrow-icon.png" alt=""></span></a>
-        <a href="?view=itinerary"><span class="section-nav-icon" aria-hidden="true"><img src="images.png" alt=""></span><span>Timeline</span><span class="section-nav-arrow" aria-hidden="true"><img src="arrow-icon.png" alt=""></span></a>
-        <a href="?view=stay"><span class="section-nav-icon" aria-hidden="true"><img src="home--v2.jpg" alt=""></span><span>Accommodation</span><span class="section-nav-arrow" aria-hidden="true"><img src="arrow-icon.png" alt=""></span></a>
-      </nav>
-    </header>
+      </section>
 
-    <main id="top">
-      <section class="dashboard" id="dashboard" aria-label="Trip sections" hidden>
-        <section class="landing-hero">
-          <h1>Jura <span>/ 26</span></h1>
-          <p class="landing-intro">Four days together in the Jura, organised in one shared view. In Accounts, add shared expenses as they happen and use the balances to see what remains; record direct payments when needed, but settle the final remainder at the end. In Timeline, propose activities, add restaurant or event links, and use likes and confirmations to shape the plan. Accommodation contains the house details, payment, and map. Use the links above to move between sections, or the Jura mark to return home.</p>
-          <a class="landing-scroll-cue" href="#press-title" aria-label="Scroll to the articles"><span aria-hidden="true"><img src="arrow-icon.png" alt=""></span></a>
-        </section>
-        <section class="press-reading" aria-labelledby="press-title">
-          <header class="press-heading">
-            <h2 id="press-title">A few good reads</h2>
-            <p>Wines shaped by place, weather, and the people who make them.</p>
-          </header>
-          <section class="press-publication press-lemonde" aria-label="Le Monde articles">
-            <img class="press-publication-photo press-lemonde-photo" src="lemonde_pic.png" alt="Four Jura wine bottles">
-            <div class="press-lemonde-copy">
-              <div class="press-brand"><img src="34f1495334146a76bba95427707283c0.jpg" alt="Le Monde"></div>
-              <div class="press-stories">
-                <article class="press-story">
-                  <time class="press-date" datetime="2024-03-27">27 March 2024</time>
-                  <h3><a href="https://www.lemonde.fr/le-monde-passe-a-table/article/2024/03/27/notre-selection-de-vins-du-jura-dans-toute-leur-diversite_6224490_6082232.html" target="_blank" rel="noreferrer">Notre sélection de vins du Jura, dans toute leur diversité</a></h3>
-                  <p>A tasting of 125 Jura wines, tracing the region’s remarkable range of grapes, styles, and appellations.</p>
-                </article>
-                <article class="press-story">
-                  <time class="press-date" datetime="2024-03-27">27 March 2024</time>
-                  <h3><a href="https://www.lemonde.fr/le-monde-passe-a-table/article/2024/03/27/les-vins-du-jura-face-au-defi-de-la-production_6224507_6082232.html" target="_blank" rel="noreferrer">Les vins du Jura face au défi de la production</a></h3>
-                  <p>Small harvests and climatic extremes challenge growers as worldwide demand for Jura wines continues to rise.</p>
-                </article>
-              </div>
-            </div>
-          </section>
-          <article class="press-publication press-nyt">
-            <img class="press-publication-photo press-nyt-photo" src="nyt_pic.jpg" alt="Jura vineyard landscape">
-            <div class="press-nyt-copy">
-              <div class="press-brand"><img src="Symbol-New-York-Times.png" alt="The New York Times"></div>
-              <div class="press-story">
-                <time class="press-date" datetime="2021-11-03">3 November 2021</time>
-                <h3><a href="https://www.nytimes.com/2021/11/03/travel/jura-wine-climate-change.html" target="_blank" rel="noreferrer">Jura wine in a changing climate</a></h3>
-                <p>A look at how shifting seasons and weather are changing the work of winemakers in this distinctive French region.</p>
-              </div>
-            </div>
+      <section class="rifle-section" id="rifle-section" aria-label="Scroll-controlled 3D rifle">
+        <div class="rifle-sticky">
+          <canvas class="rifle-canvas" id="rifle-canvas"></canvas>
+          <canvas class="crt-snow rifle-crt-snow" id="rifle-crt-snow" aria-hidden="true"></canvas>
+          <div class="rifle-bore" id="rifle-bore" aria-hidden="true">
+            <div class="liquid-mask liquid-mask-2026" id="liquid-2026" aria-label="2026"></div>
+            <div class="liquid-mask liquid-mask-six" id="liquid-six" aria-label="6"></div>
+            <div class="liquid-mask liquid-mask-2027" id="liquid-2027" aria-label="2027"></div>
+          </div>
+          <p class="model-credit"><a href="CREDITS.txt" target="_blank" rel="noreferrer">Credits</a></p>
+        </div>
+      </section>
+
+      <section class="faq-section" aria-labelledby="faq-title">
+        <h1 class="faq-title" id="faq-title">FAQ</h1>
+        <div class="faq-list">
+          <article class="faq-item">
+            <h2>Wo muss ich hin?</h2>
+            <p>Der genaue Ort wird am 28. Dezember bekannt gegeben. Rechne damit, dass du Haselünne noch ein paar Kilometer Richtung Osten verlässt. Es sind ungefähr 6 km. Wir schicken dir eine Nachricht, gib daher deine Telefonnummer an, wenn du dabei bist.</p>
           </article>
-          <article class="press-publication press-cntraveler">
-            <img class="press-landscape" src="cnt.png.webp" alt="Aerial view of a village nestled among the Jura’s limestone cliffs and forests">
-            <div class="press-cnt-copy">
-              <div class="press-brand"><img src="conde_logo.png.webp" alt="Condé Nast Traveler"></div>
-              <div class="press-story">
-                <time class="press-date" datetime="2020-12-01">1 December 2020</time>
-                <h3><a href="https://www.cntraveler.com/story/why-travelers-are-heading-to-frances-jura-region-for-wine-and-comte" target="_blank" rel="noreferrer">Why travelers are heading to France’s Jura region for wine and Comté</a></h3>
-                <p>A travel story about the region’s wines, its celebrated cheese, and the landscapes that bring them together.</p>
-              </div>
-            </div>
+          <article class="faq-item">
+            <h2>Wann geht’s los?</h2>
+            <p>Du hast die Wahl: ab 19:30 Uhr gibt’s Essen, Drinks und die ganze Feier. Ab 21:30 Uhr kommst du direkt zu den Drinks dazu. Bring einfach deine eigenen Getränke mit.</p>
           </article>
-          <article class="press-publication press-michelin">
-            <img class="press-publication-photo press-michelin-photo" src="Michelin-Guide-Bibbendum.jpg" alt="Archival Michelin Guide poster featuring Bibendum and a red guidebook">
-            <div class="press-michelin-copy">
-              <div class="press-michelin-brand"><img src="mich_logo.png" alt="Guide Michelin"></div>
-              <div class="press-story">
-                <h3><a href="https://guide.michelin.com/en/fr/bourgogne-franche-comte/arbois/restaurants" target="_blank" rel="noreferrer">Restaurants in Arbois</a></h3>
-                <p>A guide to Michelin-listed restaurants in the Jura wine town of Arbois.</p>
-              </div>
-            </div>
+          <article class="faq-item">
+            <h2>Wer kommt sonst noch?</h2>
+            <p>Die Gästeliste wird am 21. Dezember veröffentlicht. Bis dahin genießen wir noch die Überraschung. Wir schicken dir eine Nachricht, gib daher deine Telefonnummer an, wenn du dabei bist.</p>
           </article>
-        </section>
+          <article class="faq-item">
+            <h2>Was, wenn sich etwas ändert?</h2>
+            <p>Falls du absagen musst, sag einfach Bescheid. Du bekommst deinen Beitrag zurück, falls du etwas dazuzahlst.</p>
+          </article>
+        </div>
+        <button class="join-button" id="join-button" type="button">bin dabei!</button>
       </section>
 
-      <section class="section accounts-section" id="accounts" aria-labelledby="accounts-title" hidden>
-        <a class="back-link" href="?view=dashboard"><span class="back-icon" aria-hidden="true"><img src="arrow-icon.png" alt=""></span> Home</a>
-        <div class="section-heading">
-          <div>
-            <h2 id="accounts-title">Accounts</h2>
-          </div>
-        </div>
-        <p class="section-note">A €100 shared dinner adds €25 to everyone’s share. The payer gets €75 net credit. You can add an expense to compensate or pay directly; preferably settle the remaining balance at the very end.</p>
-        <div class="people-grid" id="people-grid" aria-live="polite"></div>
-        <div class="ledger-toolbar">
-          <span id="ledger-count">0 entries</span>
-          <button class="text-button" type="button" data-open="expense">+ Add expense</button>
-        </div>
-        <div class="expense-list" id="expense-list"></div>
-      </section>
-
-      <section class="section itinerary-section" id="itinerary" aria-labelledby="itinerary-title" hidden>
-        <a class="back-link" href="?view=dashboard"><span class="back-icon" aria-hidden="true"><img src="arrow-icon.png" alt=""></span> Home</a>
-        <div class="section-heading">
-          <div>
-            <h2 id="itinerary-title">Timeline</h2>
-          </div>
-          <button class="button button-outline" type="button" data-open="activity">Propose an activity</button>
-        </div>
-        <p class="section-note">Suggest activities, like proposals, and let Felix confirm the plan.</p>
-        <div class="timeline" id="timeline" aria-live="polite"></div>
-      </section>
-
-      <section class="section stay-section" id="stay" aria-labelledby="stay-title" hidden>
-        <a class="back-link stay-back" href="?view=dashboard"><span class="back-icon" aria-hidden="true"><img src="arrow-icon.png" alt=""></span> Home</a>
-        <div class="stay-info">
-          <div class="stay-copy">
-            <h2 id="stay-title">Accommodation</h2>
-            <p class="stay-property">Au Vieux Pin</p>
-            <p class="stay-explanation">Stay details, booking links, and the shared cost.</p>
-            <p class="stay-subtitle">A bastide for 2 to 6 · hosted by Jésabel</p>
-            <p class="stay-address">8 Rue Saint-Vernier<br>39800 Buvilly, France</p>
-            <div class="stay-links">
-              <a class="directions-link" href="https://www.airbnb.com/trips/v1/1786181854827484356" target="_blank" rel="noreferrer">Reservation <span class="external-arrow" aria-hidden="true"><img src="arrow-icon.png" alt=""></span></a>
-              <a class="directions-link" href="https://maps.google.com/?q=Au+Vieux+Pin%2C+8+Rue+Saint-Vernier%2C+39800+Buvilly%2C+France" target="_blank" rel="noreferrer">Directions <span class="external-arrow" aria-hidden="true"><img src="arrow-icon.png" alt=""></span></a>
-            </div>
-          </div>
-          <div class="stay-times">
-            <div><span>Check in</span><strong>Fri, 16 Oct</strong><small>After 15:00</small></div>
-            <div><span>Check out</span><strong>Mon, 19 Oct</strong><small>Before 10:00</small></div>
-          </div>
-        </div>
-        <div class="stay-media">
-          <div class="stay-photo"><img src="24D7434E-F345-41D3-AFAB-AB0C777430D3_1_201_a.jpeg" alt="Au Vieux Pin accommodation in the Jura"></div>
-          <div class="stay-map">
-            <iframe src="https://www.google.com/maps?q=Au+Vieux+Pin%2C+8+Rue+Saint-Vernier%2C+39800+Buvilly%2C+France&amp;t=k&amp;z=15&amp;output=embed" title="Satellite map of Au Vieux Pin in Buvilly" loading="lazy"></iframe>
-          </div>
-        </div>
-      </section>
-
-      <footer class="page-footer">
-        <span>Jura / October 2026</span>
-      </footer>
     </main>
 
-    <dialog id="entry-dialog" class="entry-dialog">
-      <form id="entry-form" method="dialog">
+    <div class="year-header" id="year-header" aria-hidden="true"></div>
+
+    <dialog class="join-dialog" id="join-dialog">
+      <form id="join-form">
         <div class="dialog-heading">
-          <div><p class="eyebrow" id="dialog-eyebrow">New entry</p><h2 id="dialog-title">Add to the trip</h2></div>
-          <button class="close-button" type="button" id="close-dialog" aria-label="Close">×</button>
-        </div>
-        <div class="payment-recipient" id="payment-recipient" hidden>
-          <span class="eyebrow">Paying to</span>
-          <strong id="payment-recipient-name"></strong>
-          <div class="payment-iban-row"><span id="payment-recipient-iban"></span><button class="copy-iban" id="copy-payment-iban" type="button" hidden>Copy</button></div>
-          <p>Enter the amount you sent. Your balance updates when you record it.</p>
-        </div>
-        <div class="tip-actions" id="tip-actions" hidden>
-          <span>Add a tip?</span>
-          <button class="tip-button" type="button" data-tip="10">+10%</button>
-          <button class="tip-button" type="button" data-tip="20">+20%</button>
-          <button class="tip-button" type="button" data-tip="25">+25%</button>
-        </div>
-        <div class="form-fields" id="form-fields"></div>
-        <p class="form-hint" id="entry-hint">Your changes are shared with the trip.</p>
-        <div class="dialog-actions"><button class="button button-quiet" type="button" id="cancel-dialog">Cancel</button><button class="button button-dark" id="submit-entry" type="submit">Add to trip</button></div>
-      </form>
-    </dialog>
-    <dialog id="delete-dialog" class="entry-dialog delete-dialog">
-      <div class="dialog-heading">
-        <div><p class="eyebrow">Remove from the trip</p><h2 id="delete-dialog-title">Delete this entry?</h2></div>
-        <button class="close-button" type="button" id="close-delete" aria-label="Cancel delete">×</button>
-      </div>
-      <p class="delete-message" id="delete-dialog-message"></p>
-      <div class="dialog-actions"><button class="button button-quiet" type="button" id="cancel-delete">Keep it</button><button class="button button-dark" type="button" id="confirm-delete">Delete</button></div>
-    </dialog>
-    </div>
-    <dialog id="sign-in-dialog" class="entry-dialog">
-      <form id="sign-in-form">
-        <div class="dialog-heading">
-          <div><p class="eyebrow">Trip members</p><h2>Sign in</h2></div>
-          <button class="close-button" type="button" id="close-sign-in" aria-label="Close">×</button>
-        </div>
-        <div class="form-fields">
-          <div class="field"><label for="member-name">Your name</label><select id="member-name" name="name" required><option value="">Choose a member</option><option>Kai</option><option>Giulio</option><option>Lucia</option><option>Felix</option></select></div>
-          <div id="member-iban-group" hidden>
-            <div class="field" id="member-iban-field"><label for="member-iban">IBAN</label><input id="member-iban" name="iban" type="text" autocomplete="off" autocapitalize="characters" placeholder="FR76…"></div>
-            <p class="iban-explanation">Your IBAN is saved for payments between trip members. You only need to enter it once.</p>
+          <div>
+            <p class="dialog-eyebrow">Drei kurze Schritte</p>
+            <div class="step-progress" aria-label="Schritt 1 von 3">
+              <span class="step-dot active"></span>
+              <span class="step-dot"></span>
+              <span class="step-dot"></span>
+            </div>
+            <p class="slot-description" id="slot-description">
+              Für Essen und Drinks ist gesorgt: selbstgemachte Loaded Potatoes, Tacos und Jerk Chicken vom Holzkohlegrill. Dazu gibt's Bier, Wein ohne Ende und Champagner. Sag uns einfach im Notizfeld deiner Zahlung Bescheid, wenn du vegetarisch isst oder noch Wünsche hast. Falls du bis zum 21. absagen musst, bekommst du den vollen Betrag zurück.
+            </p>
           </div>
-          <div class="field" id="felix-password-field" hidden><label for="member-password">Felix password</label><input id="member-password" name="password" type="password" autocomplete="current-password"></div>
+          <button class="close-button" id="close-dialog" type="button" aria-label="Schließen">×</button>
         </div>
-        <p class="form-hint" id="sign-in-hint">Choose your name to join the trip.</p>
-        <div class="dialog-actions"><button class="button button-dark" type="submit">Continue</button></div>
+        <div class="signup-step active" data-step="1">
+          <div class="name-fields">
+            <div class="field">
+              <label for="first-name">Vorname</label>
+              <input id="first-name" name="firstName" type="text" autocomplete="given-name" required>
+            </div>
+            <div class="field">
+              <label for="last-name">Nachname</label>
+              <input id="last-name" name="lastName" type="text" autocomplete="family-name" required>
+            </div>
+            <div class="field">
+              <label for="phone">Telefonnummer</label>
+              <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+49 170 1234567" required>
+            </div>
+          </div>
+        </div>
+        <div class="signup-step" data-step="2">
+          <fieldset class="slot-picker">
+            <legend>Wähle deinen Slot</legend>
+            <label class="slot-option">
+              <input type="radio" name="slot" value="19:30" checked>
+              <span>19:30 Uhr</span>
+            </label>
+            <label class="slot-option">
+              <input type="radio" name="slot" value="21:30">
+              <span>21:30 Uhr</span>
+            </label>
+          </fieldset>
+          <div class="subtotal">
+            <span>Dein Beitrag (Insgesamt)</span>
+            <strong id="subtotal">0,00 €</strong>
+          </div>
+          <div class="payment-amount" id="payment-amount" hidden>
+            <div class="payment-box">
+              <div class="amount-control">
+                <div class="amount-slider">
+                  <label class="visually-hidden" for="amount">Dein Betrag</label>
+                  <input id="amount" name="amount" type="range" min="10" max="20" step="1" value="15">
+                  <div class="amount-scale" aria-hidden="true">
+                    <span>10 €</span>
+                    <span>20 €</span>
+                  </div>
+                  <output class="amount-pointer" id="amount-pointer" for="amount" hidden>
+                    <span>Ein kleiner Hinweis für dein Gewissen 😄</span>
+                    <strong id="amount-reaction">Wasser 😢</strong>
+                  </output>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="signup-step" data-step="3">
+          <div class="confirmation confirmation-pending" id="confirmation-pending" hidden>
+            <p class="confirmation-label">Bestätigung ausstehend</p>
+            <p>Felix bestätigt deine Teilnahme an 19:30 Uhr.</p>
+          </div>
+          <div class="confirmation confirmation-confirmed" id="confirmation-confirmed" hidden>
+            <p class="confirmation-label">Bestätigt</p>
+            <p>Bringe gerne Getränke mit, die du selbst gerne trinkst.</p>
+          </div>
+        </div>
+        <p class="form-status" id="form-status" aria-live="polite"></p>
+        <button class="submit-button" id="signup-next" type="submit">Weiter</button>
       </form>
     </dialog>
-    <dialog id="member-dialog" class="entry-dialog">
-      <form id="member-form">
-        <div class="dialog-heading">
-          <div><p class="eyebrow">Your payment details</p><h2>Edit IBAN</h2></div>
-          <button class="close-button" type="button" id="close-member-dialog" aria-label="Close">×</button>
-        </div>
-        <div class="form-fields">
-          <div class="field"><label for="member-iban-edit">IBAN</label><input id="member-iban-edit" name="iban" type="text" autocomplete="off" autocapitalize="characters" placeholder="FR76…"></div>
-        </div>
-        <p class="form-hint" id="member-iban-hint">Your updated IBAN will be used wherever payment details are shown.</p>
-        <div class="dialog-actions"><button class="button button-quiet" type="button" id="cancel-member-dialog">Cancel</button><button class="button button-dark" type="submit">Save changes</button></div>
-      </form>
-    </dialog>
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </body>
 </html>

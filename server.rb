@@ -1,559 +1,223 @@
-require "csv"
-require "fileutils"
+require "webrick"
 require "json"
 require "openssl"
-require "pg"
+require "csv"
 require "securerandom"
+require "fileutils"
+require "net/http"
 require "uri"
-require "webrick"
 
-ROOT = File.expand_path(__dir__)
-CSV_PATH = File.join(ROOT, "jura-trip.csv")
-STORE_PATH = File.join(ROOT, ".jura-shared.json")
-PORT = Integer(ENV.fetch("PORT", "8000"))
-MEMBERS = ["Kai", "Giulio", "Lucia", "Felix"].freeze
-DB_LOCK = Mutex.new
-DB = PG.connect(ENV.fetch("DATABASE_URL"))
-SESSION_LOCK = Mutex.new
-SESSIONS = {}
+root = File.expand_path(__dir__)
+port = Integer(ENV.fetch("PORT", "8000"))
 
-def load_dotenv
-  path = File.join(ROOT, ".env")
-  return unless File.file?(path)
-
-  File.foreach(path) do |line|
-    key, value = line.strip.split("=", 2)
-    next if key.nil? || key.empty? || key.start_with?("#") || ENV.key?(key)
-
-    ENV[key] = value.to_s.sub(/\A['"]/, "").sub(/['"]\z/, "")
+env_path = File.join(root, ".env")
+if File.file?(env_path)
+  File.readlines(env_path).each do |line|
+    line = line.strip
+    next if line.empty? || line.start_with?("#")
+    key, value = line.split("=", 2)
+    ENV[key] = value.to_s.strip unless ENV.key?(key)
   end
-end
 
-def seeded_activities
-  return [] unless File.file?(CSV_PATH)
+  registrations_path = File.join(root, "registrations.csv")
+  csv_headers = %w[
+    id
+    created_at
+    first_name
+    last_name
+    phone
+    slot
+    amount
+    status
+    confirmed_at
+  ]
 
-  CSV.read(CSV_PATH, headers: true).map do |row|
-    next unless row["type"] == "activity"
+  def json_response(response, status, payload)
+    response.status = status
+    response["Content-Type"] = "application/json"
+    response.body = JSON.generate(payload)
+  end
 
-    {
-      "id" => row["id"],
-      "date" => row["date"],
-      "time" => row["time"].to_s,
-      "title" => row["title"],
-      "location" => row["location"],
-      "details" => row["details"],
-      "url" => row["url"].to_s,
-      "status" => row["status"] == "done" ? "done" : "pending",
-      "created_by" => "Felix",
-      "likes" => []
-    }
-  end.compact
-end
+  def read_registrations(path)
+    return [] unless File.file?(path)
 
-def seeded_entries
-  return [] unless File.file?(CSV_PATH)
+    CSV.read(path, headers: true).map(&:to_h)
+  rescue CSV::MalformedCSVError
+    []
+  end
 
-  CSV.read(CSV_PATH, headers: true).map do |row|
-    next unless %w[expense settlement].include?(row["type"])
+  def write_registrations(path, headers, rows)
+    temporary_path = "#{path}.tmp"
+    CSV.open(temporary_path, "w", write_headers: true, headers: headers) do |csv|
+      rows.each { |row| csv << headers.map { |header| row[header].to_s } }
+    end
+    File.rename(temporary_path, path)
+  end
 
-    entry = row.to_h
-    entry["split"] = "4" if entry["type"] == "expense" && entry["split"].to_s.empty?
-    entry
-  end.compact
-end
+  def normalize_phone(phone)
+    digits = phone.to_s.gsub(/\D/, "")
+    if digits.start_with?("00")
+      "+#{digits.delete_prefix('00')}"
+    elsif digits.start_with?("0")
+      "+49#{digits.delete_prefix('0')}"
+    elsif digits.start_with?("49")
+      "+#{digits}"
+    elsif digits.empty?
+      ""
+    else
+      "+#{digits}"
+    end
+  end
 
-def seeded_stay
-  return {} unless File.file?(CSV_PATH)
+  def send_twilio_confirmation(phone)
+    account_sid = ENV.fetch("TWILIO_ACCOUNT_SID", "")
+    auth_token = ENV.fetch("TWILIO_AUTH_TOKEN", "")
+    return { sent: false, reason: "Twilio not configured" } if account_sid.empty? || auth_token.empty?
 
-  row = CSV.read(CSV_PATH, headers: true).find { |entry| entry["type"] == "stay" }
-  return {} unless row
-
-  row.to_h.merge("created_by" => "Felix")
-end
-
-def default_store
-  {
-    "activities" => seeded_activities,
-    "entries" => seeded_entries,
-    "stay" => seeded_stay,
-    "member_ibans" => {}
-  }
-end
-
-def normalize_store(data)
-  data["activities"] ||= seeded_activities
-  data["entries"] ||= seeded_entries
-  data["stay"] ||= seeded_stay
-  data["member_ibans"] ||= {}
-  data
-end
-
-def create_database_table
-  DB.exec <<~SQL
-    CREATE TABLE IF NOT EXISTS jura_store (
-      id INTEGER PRIMARY KEY,
-      data JSONB NOT NULL
+    message = ENV.fetch(
+      "CONFIRMATION_SMS_TEMPLATE",
+      "Deine Teilnahme ist bestaetigt. Wir freuen uns auf dich!"
     )
-  SQL
-end
+    from_phone = ENV.fetch("TWILIO_FROM_PHONE", "")
+    whatsapp_from = ENV.fetch("TWILIO_WHATSAPP_FROM", "")
+    return { sent: false, reason: "Twilio sender not configured" } if from_phone.empty? && whatsapp_from.empty?
 
-def initial_store
-  if File.file?(STORE_PATH)
-    begin
-      normalize_store(JSON.parse(File.read(STORE_PATH)))
-    rescue JSON::ParserError
-      default_store
+    use_whatsapp = !whatsapp_from.empty?
+    sender = use_whatsapp ? whatsapp_from : from_phone
+    recipient = use_whatsapp ? "whatsapp:#{phone}" : phone
+
+    uri = URI("https://api.twilio.com/2010-04-01/Accounts/#{account_sid}/Messages.json")
+    request = Net::HTTP::Post.new(uri)
+    request.basic_auth(account_sid, auth_token)
+    request.set_form_data(
+      "From" => use_whatsapp ? "whatsapp:#{sender.delete_prefix('whatsapp:')}" : sender,
+      "To" => recipient,
+      "Body" => message
+    )
+
+    response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) do |http|
+      http.request(request)
     end
-  else
-    default_store
-  end
-end
 
-def ensure_database_store
-  create_database_table
-
-  existing = DB.exec_params(
-    "SELECT data FROM jura_store WHERE id = $1",
-    [1]
-  )
-
-  return unless existing.ntuples.zero?
-
-  data = initial_store
-
-  DB.exec_params(
-    "INSERT INTO jura_store (id, data) VALUES ($1, $2::jsonb) ON CONFLICT (id) DO NOTHING",
-    [1, JSON.generate(data)]
-  )
-end
-
-def with_store
-  DB_LOCK.synchronize do
-    DB.exec("BEGIN")
-
-    begin
-      result = DB.exec_params(
-        "SELECT data FROM jura_store WHERE id = $1 FOR UPDATE",
-        [1]
-      )
-
-      data =
-        if result.ntuples.zero?
-          initial = initial_store
-
-          DB.exec_params(
-            "INSERT INTO jura_store (id, data) VALUES ($1, $2::jsonb)",
-            [1, JSON.generate(initial)]
-          )
-
-          initial
-        else
-          normalize_store(JSON.parse(result[0]["data"]))
-        end
-
-      result = yield data
-
-      DB.exec_params(
-        "UPDATE jura_store SET data = $1::jsonb WHERE id = $2",
-        [JSON.generate(data), 1]
-      )
-
-      DB.exec("COMMIT")
-
-      result
-    rescue StandardError
-      DB.exec("ROLLBACK")
-      raise
+    if response.is_a?(Net::HTTPSuccess)
+      { sent: true }
+    else
+      { sent: false, reason: "Twilio rejected the message", status: response.code }
     end
+  rescue StandardError => error
+    { sent: false, reason: error.message }
   end
 end
-
-def request_user(request)
-  cookie = request.cookies.find { |item| item.name == "jura_session" }
-  return nil unless cookie
-
-  SESSION_LOCK.synchronize { SESSIONS[cookie.value] }
-end
-
-def response_json(response, status, payload)
-  response.status = status
-  response["Content-Type"] = "application/json; charset=utf-8"
-  response["Cache-Control"] = "no-store"
-  response.body = JSON.generate(payload)
-end
-
-def request_json(request)
-  JSON.parse(request.body.to_s)
-rescue JSON::ParserError
-  {}
-end
-
-def valid_entry?(entry)
-  kind = entry["type"].to_s
-  amount = entry["amount"].to_s
-  status = entry["status"].to_s
-  valid_amount = amount.empty? || amount.match?(/\A\d+(?:\.\d{1,2})?\z/)
-  if kind == "expense"
-    !entry["title"].to_s.strip.empty? && MEMBERS.include?(entry["paid_by"]) && %w[paid open].include?(status) && valid_amount
-  elsif kind == "settlement"
-    MEMBERS.include?(entry["participant"]) && MEMBERS.include?(entry["due_to"]) && entry["participant"] != entry["due_to"] && amount.match?(/\A\d+(?:\.\d{1,2})?\z/) && %w[paid open].include?(status)
-  else
-    false
-  end
-end
-
-def valid_stay?(stay)
-  stay["paid_by"].to_s.then { |paid_by| MEMBERS.include?(paid_by) } &&
-    stay["amount"].to_s.match?(/\A\d+(?:\.\d{1,2})?\z/) &&
-    %w[paid open].include?(stay["status"].to_s)
-end
-
-def normalize_activity_url(value)
-  url = value.to_s.strip
-  return "" if url.empty?
-
-  candidate = url.match?(/\Ahttps?:\/\//i) ? url : "https://#{url}"
-  parsed = URI.parse(candidate)
-  return candidate if %w[http https].include?(parsed.scheme) && !parsed.host.to_s.empty?
-
-  nil
-rescue URI::InvalidURIError
-  nil
-end
-
-def valid_activity?(activity)
-  date = activity["date"].to_s
-  time = activity["time"].to_s
-  normalized_url = normalize_activity_url(activity["url"])
-  valid_url = !normalized_url.nil?
-  !activity["title"].to_s.strip.empty? && %w[2026-10-16 2026-10-17 2026-10-18 2026-10-19].include?(date) && (time.empty? || time.match?(/\A(?:[01]\d|2[0-3]):[0-5]\d\z/)) && valid_url
-end
-
-def can_manage_record?(record, user)
-  user["role"] == "admin" && user["name"] == "Felix" ||
-    record["created_by"] == user["name"] ||
-    record["type"] == "expense" && record["paid_by"] == user["name"]
-end
-
-def authorized_user(request, response)
-  user = request_user(request)
-  response_json(response, 401, "error" => "Sign in to continue") unless user
-  user
-end
-
-def secure_password_match?(given, expected)
-  return false if expected.nil? || expected.empty? || given.bytesize != expected.bytesize
-
-  difference = 0
-  given.bytes.zip(expected.bytes) { |left, right| difference |= left ^ right }
-  difference.zero?
-end
-
-def normalize_iban(value)
-  value.to_s.upcase.gsub(/\s+/, "")
-end
-
-def valid_iban?(iban)
-  return false unless (15..34).cover?(iban.length) && iban.match?(/\A[A-Z]{2}[0-9]{2}[A-Z0-9]+\z/)
-
-  rearranged = iban[4..-1] + iban[0, 4]
-  digits = rearranged.each_char.map { |character| character.match?(/[A-Z]/) ? (character.ord - 55).to_s : character }.join
-  digits.each_char.reduce(0) { |remainder, digit| (remainder * 10 + digit.to_i) % 97 } == 1
-end
-
-load_dotenv
-ensure_database_store
 
 server = WEBrick::HTTPServer.new(
-  Port: PORT,
+  Port: port,
   BindAddress: ENV.fetch("BIND_ADDRESS", "127.0.0.1"),
-  DocumentRoot: ROOT,
-  AccessLog: [],
-  Logger: WEBrick::Log.new($stdout, WEBrick::Log::INFO)
+  DocumentRoot: root
 )
 
-server.mount_proc "/.jura-shared.json" do |_request, response|
-  response_json(response, 404, "error" => "Not found")
-end
+server.mount_proc "/api/admin/confirm" do |request, response|
+  body = JSON.parse(request.body.to_s) rescue {}
+  configured = ENV.fetch("FELIX_ADMIN_PASSWORD", "")
+  password = body["password"].to_s
+  registration_id = body["id"].to_s
 
-server.mount_proc "/.env" do |_request, response|
-  response_json(response, 404, "error" => "Not found")
-end
-
-server.mount_proc "/jura-trip.csv" do |request, response|
-  if request_user(request)
-    response.status = 200
-    response["Content-Type"] = "text/csv; charset=utf-8"
-    response["Cache-Control"] = "no-store"
-    response.body = File.read(CSV_PATH)
+  if configured.empty?
+    json_response(response, 503, { ok: false, error: "Admin password not configured" })
+  elsif password.bytesize != configured.bytesize ||
+        !OpenSSL.fixed_length_secure_compare(password, configured)
+    json_response(response, 401, { ok: false, error: "Unauthorized" })
   else
-    response_json(response, 401, "error" => "Sign in to view trip data")
+    File.open(registrations_path, File::RDWR | File::CREAT, 0o600) do |file|
+      file.flock(File::LOCK_EX)
+      rows = read_registrations(registrations_path)
+      row = rows.find { |candidate| candidate["id"] == registration_id }
+      unless row
+        json_response(response, 404, { ok: false, error: "Registration not found" })
+        next
+      end
+
+      row["status"] = "confirmed"
+      row["confirmed_at"] = Time.now.utc.iso8601
+      write_registrations(registrations_path, csv_headers, rows)
+      notification = send_twilio_confirmation(row["phone"])
+      json_response(
+        response,
+        200,
+        { ok: true, id: registration_id, status: "confirmed", notification: notification }
+      )
+    end
   end
 end
 
-server.mount_proc "/api" do |request, response|
-  path = request.path
+server.mount_proc "/api/registrations" do |request, response|
+  if request.request_method == "POST"
+    body = JSON.parse(request.body.to_s) rescue {}
+    first_name = body["firstName"].to_s.strip
+    last_name = body["lastName"].to_s.strip
+    phone = normalize_phone(body["phone"])
+    slot = body["slot"].to_s
+    amount = Integer(body["amount"].to_s, exception: false) || 0
 
-  if path == "/api/session" && request.request_method == "GET"
-    user = request_user(request)
-    registered_members = with_store { |data| data["member_ibans"].keys }
-    response_json(response, 200, "user" => user, "registered_members" => registered_members, "felix_password_configured" => !ENV.fetch("FELIX_ADMIN_PASSWORD", "").empty?)
-  elsif path == "/api/login" && request.request_method == "POST"
-    body = request_json(request)
-    name = body["name"].to_s
-    iban = normalize_iban(body["iban"])
-    if !MEMBERS.include?(name)
-      response_json(response, 400, "error" => "Choose one of the four trip members")
-    elsif name == "Felix" && ENV.fetch("FELIX_ADMIN_PASSWORD", "").empty?
-      response_json(response, 503, "error" => "Felix admin access is not configured on this server")
-    elsif name == "Felix" && !secure_password_match?(body["password"].to_s, ENV.fetch("FELIX_ADMIN_PASSWORD", ""))
-      response_json(response, 401, "error" => "Incorrect Felix password")
-    else
-      registered = with_store do |data|
-        stored_iban = data["member_ibans"][name]
-        next :already_registered if stored_iban
-        next :invalid_iban unless valid_iban?(iban)
-
-        data["member_ibans"][name] = iban
-        :registered
-      end
-      if registered == :invalid_iban
-        response_json(response, 400, "error" => "Enter a valid IBAN for first-time sign-in")
-      else
-        token = SecureRandom.hex(32)
-        user = { "name" => name, "role" => name == "Felix" ? "admin" : "member" }
-        SESSION_LOCK.synchronize { SESSIONS[token] = user }
-        secure_cookie = ENV["COOKIE_SECURE"] == "true" ? "; Secure" : ""
-        response["Set-Cookie"] = "jura_session=#{token}; Path=/; HttpOnly; SameSite=Strict#{secure_cookie}"
-        response_json(response, 200, "user" => user)
-      end
-    end
-  elsif path == "/api/logout" && request.request_method == "POST"
-    cookie = request.cookies.find { |item| item.name == "jura_session" }
-    SESSION_LOCK.synchronize { SESSIONS.delete(cookie.value) } if cookie
-    response["Set-Cookie"] = "jura_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"
-    response_json(response, 200, "user" => nil)
-  elsif ["/api/member-iban", "/api/member-iban/clear"].include?(path) && request.request_method == "POST"
-    user = authorized_user(request, response)
-    next unless user
-
-    body = request_json(request)
-    iban = normalize_iban(body["iban"])
-    if path == "/api/member-iban/clear" || body["action"] == "clear" || iban.empty?
-      with_store { |data| data["member_ibans"].delete(user["name"]) }
-      response_json(response, 200, "member_iban" => "")
-      next
-    end
-    unless valid_iban?(iban)
-      response_json(response, 400, "error" => "Enter a valid IBAN")
+    if first_name.empty? || last_name.empty? || phone.empty? ||
+       !["19:30", "21:30"].include?(slot)
+      json_response(response, 422, { ok: false, error: "Invalid registration" })
       next
     end
 
-    with_store { |data| data["member_ibans"][user["name"]] = iban }
-    response_json(response, 200, "member_iban" => iban)
-  elsif path == "/api/trip" && request.request_method == "GET"
-    user = authorized_user(request, response)
-    next unless user
-
-    records = CSV.read(CSV_PATH, headers: true).map(&:to_h)
-    member_ibans, stay = with_store { |data| [data["member_ibans"], data["stay"]] }
-    records.reject! { |record| record["type"] == "stay" && stay["deleted"] }
-    records.map! { |record| record["type"] == "stay" && !stay.empty? ? stay : record }
-    response_json(response, 200, "records" => records, "member_ibans" => member_ibans)
-  elsif path == "/api/stay" && request.request_method == "POST"
-    user = authorized_user(request, response)
-    next unless user
-
-    body = request_json(request)
-    result = with_store do |data|
-      stay = data["stay"] || seeded_stay
-      next :forbidden unless can_manage_record?(stay, user)
-
-      if body["action"] == "delete"
-        data["stay"] = stay.merge("deleted" => true)
-        next :deleted
-      end
-
-      updated = stay.merge(body.slice("paid_by", "amount", "status"))
-      updated["type"] = "stay"
-      updated["id"] ||= "stay-01"
-      updated["created_by"] ||= "Felix"
-      next :invalid unless valid_stay?(updated)
-
-      data["stay"] = updated
-      updated
-    end
-    if result == :forbidden
-      response_json(response, 403, "error" => "Only the accommodation owner or Felix can edit this payment")
-    elsif result == :invalid
-      response_json(response, 400, "error" => "Check the accommodation payment details")
-    elsif result == :deleted
-      response_json(response, 200, "deleted" => true)
-    else
-      response_json(response, 200, "entry" => result)
-    end
-  elsif path == "/api/activities" && request.request_method == "GET"
-    user = authorized_user(request, response)
-    next unless user
-
-    activities = with_store { |data| data["activities"] }
-    response_json(response, 200, "activities" => activities)
-  elsif path == "/api/activities" && request.request_method == "POST"
-    user = authorized_user(request, response)
-    next unless user
-
-    body = request_json(request)
-    unless valid_activity?(body)
-      response_json(response, 400, "error" => "Check the activity title, date, and time")
+    if slot == "21:30"
+      amount = 0
+    elsif amount < 10 || amount > 20
+      json_response(response, 422, { ok: false, error: "Amount must be between 10 and 20" })
       next
     end
 
-    activity = {
-      "id" => SecureRandom.hex(12), "date" => body["date"], "time" => body["time"].to_s,
-      "title" => body["title"].to_s.strip, "location" => body["location"].to_s.strip,
-      "details" => body["details"].to_s.strip, "url" => normalize_activity_url(body["url"]), "status" => "pending",
-      "created_by" => user["name"], "likes" => []
+    registration = {
+      "id" => SecureRandom.uuid,
+      "created_at" => Time.now.utc.iso8601,
+      "first_name" => first_name,
+      "last_name" => last_name,
+      "phone" => phone,
+      "slot" => slot,
+      "amount" => amount,
+      "status" => slot == "19:30" ? "pending" : "confirmed",
+      "confirmed_at" => slot == "21:30" ? Time.now.utc.iso8601 : ""
     }
-    with_store { |data| data["activities"] << activity }
-    response_json(response, 201, "activity" => activity)
-  elsif path.match?(%r{\A/api/activities/[^/]+\z}) && path != "/api/activities/action" && request.request_method == "POST"
-    user = authorized_user(request, response)
-    next unless user
 
-    activity_id = path.split("/").last
-    body = request_json(request)
-    result = with_store do |data|
-      index = data["activities"].index { |activity| activity["id"] == activity_id }
-      next :not_found unless index
-
-      activity = data["activities"][index]
-      next :forbidden unless can_manage_record?(activity, user)
-
-      if body["action"] == "delete"
-        data["activities"].delete_at(index)
-        :deleted
-      elsif body["action"] == "update"
-        changes = body.slice("date", "time", "title", "location", "details", "url")
-        changes["url"] = normalize_activity_url(changes["url"]) if changes.key?("url")
-        updated = activity.merge(changes)
-        next :invalid unless valid_activity?(updated)
-        data["activities"][index] = updated
-      else
-        :invalid
-      end
+    File.open(registrations_path, File::RDWR | File::CREAT, 0o600) do |file|
+      file.flock(File::LOCK_EX)
+      rows = read_registrations(registrations_path)
+      rows << registration
+      write_registrations(registrations_path, csv_headers, rows)
     end
-    if result == :not_found
-      response_json(response, 404, "error" => "Activity not found")
-    elsif result == :forbidden
-      response_json(response, 403, "error" => "Only the author or Felix can manage this activity")
-    elsif result == :invalid
-      response_json(response, 400, "error" => "Unknown action or invalid activity details")
-    elsif result == :deleted
-      response_json(response, 200, "deleted" => true)
+
+    notification = slot == "21:30" ? send_twilio_confirmation(registration["phone"]) : nil
+    json_response(
+      response,
+      201,
+      {
+        ok: true,
+        id: registration["id"],
+        status: registration["status"],
+        notification: notification
+      }
+    )
+  elsif request.request_method == "GET"
+    configured = ENV.fetch("FELIX_ADMIN_PASSWORD", "")
+    password = request["X-Admin-Password"].to_s
+    if configured.empty? ||
+       password.bytesize != configured.bytesize ||
+       !OpenSSL.fixed_length_secure_compare(password, configured)
+      json_response(response, 401, { ok: false, error: "Unauthorized" })
     else
-      response_json(response, 200, "activity" => result)
-    end
-  elsif path == "/api/entries" && request.request_method == "GET"
-    user = authorized_user(request, response)
-    next unless user
-
-    entries = with_store { |data| data["entries"] }
-    response_json(response, 200, "entries" => entries)
-  elsif path == "/api/entries" && request.request_method == "POST"
-    user = authorized_user(request, response)
-    next unless user
-
-    body = request_json(request)
-    unless valid_entry?(body)
-      response_json(response, 400, "error" => "Check the expense or payment details")
-      next
-    end
-
-    entry = body.slice("type", "title", "details", "paid_by", "amount", "participant", "due_to", "status")
-    entry["split"] = 4 if entry["type"] == "expense"
-    entry["id"] = SecureRandom.hex(12)
-    entry["created_by"] = user["name"]
-    with_store { |data| data["entries"] << entry }
-    response_json(response, 201, "entry" => entry)
-  elsif path.match?(%r{\A/api/entries/[^/]+\z}) && request.request_method == "POST"
-    user = authorized_user(request, response)
-    next unless user
-
-    entry_id = path.split("/").last
-    body = request_json(request)
-    result = with_store do |data|
-      index = data["entries"].index { |entry| entry["id"] == entry_id }
-      next :not_found unless index
-
-      entry = data["entries"][index]
-      next :forbidden unless can_manage_record?(entry, user)
-
-      if body["action"] == "delete"
-        data["entries"].delete_at(index)
-        :deleted
-      elsif body["action"] == "update"
-        changes = body.slice("type", "title", "details", "paid_by", "amount", "participant", "due_to", "status")
-        updated = entry.merge(changes)
-        next :invalid unless valid_entry?(updated)
-        updated["split"] = 4 if updated["type"] == "expense"
-        data["entries"][index] = updated
-      else
-        :invalid
-      end
-    end
-    if result == :not_found
-      response_json(response, 404, "error" => "Entry not found")
-    elsif result == :forbidden
-      response_json(response, 403, "error" => "Only the author or Felix can manage this entry")
-    elsif result == :invalid
-      response_json(response, 400, "error" => "Unknown action or invalid expense details")
-    elsif result == :deleted
-      response_json(response, 200, "deleted" => true)
-    else
-      response_json(response, 200, "entry" => result)
-    end
-  elsif path == "/api/activities/action" && request.request_method == "POST"
-    user = authorized_user(request, response)
-    next unless user
-
-    body = request_json(request)
-    activity = with_store do |data|
-      row = data["activities"].find { |item| item["id"] == body["id"] }
-      next nil unless row
-
-      if body["action"] == "confirm"
-        next :forbidden unless user["role"] == "admin" && user["name"] == "Felix"
-        row["status"] = "done"
-      elsif body["action"] == "unconfirm"
-        next :forbidden unless user["role"] == "admin" && user["name"] == "Felix"
-        row["status"] = "pending"
-      elsif body["action"] == "like"
-        likes = row["likes"] ||= []
-        likes.include?(user["name"]) ? likes.delete(user["name"]) : likes << user["name"]
-      else
-        next :invalid
-      end
-      row
-    end
-    if activity == :forbidden
-      response_json(response, 403, "error" => "Only Felix can confirm or reopen an activity")
-    elsif activity == :invalid
-      response_json(response, 400, "error" => "Unknown activity action")
-    elsif activity.nil?
-      response_json(response, 404, "error" => "Activity not found")
-    else
-      response_json(response, 200, "activity" => activity)
+      json_response(response, 200, { ok: true, registrations: read_registrations(registrations_path) })
     end
   else
-    response_json(response, 404, "error" => "Not found")
+    json_response(response, 405, { ok: false, error: "Method not allowed" })
   end
-rescue StandardError => error
-  warn "API error: #{error.class}: #{error.message}"
-  response_json(response, 500, "error" => "The request could not be completed")
 end
 
 trap("INT") { server.shutdown }
 trap("TERM") { server.shutdown }
-puts "Jura trip server listening at http://#{server.config[:BindAddress]}:#{PORT}"
-puts "Felix admin password configured: #{!ENV.fetch('FELIX_ADMIN_PASSWORD', '').empty?}"
+
+puts "Listening at http://#{server.config[:BindAddress]}:#{port}"
 server.start

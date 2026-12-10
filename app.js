@@ -1,686 +1,916 @@
-const PEOPLE = ["Kai", "Giulio", "Lucia", "Felix"];
-const DATES = ["2026-10-16", "2026-10-17", "2026-10-18", "2026-10-19"];
-const HEADERS = ["type", "id", "date", "title", "details", "location", "host", "paid_by", "amount", "participant", "due_to", "status", "arrival", "departure", "time"];
-const previewMode = new URLSearchParams(window.location.search).get("preview") === "1";
-let records = [];
-let activeKind = "";
-let currentUser = null;
-let memberIbans = {};
-let registeredMembers = [];
-let tripDataLoaded = false;
-let pendingEntryKind = "";
-let pendingLikeId = "";
-let editingRecordId = "";
-let activePaymentTarget = "";
-let pendingDelete = null;
-let toastTimer;
+import {
+  ShaderMount,
+  liquidMetalFragmentShader,
+  toProcessedLiquidMetal
+} from "./vendor/paper-shaders/index.js";
+import * as THREE from "./vendor/three/three.module.js";
+import { GLTFLoader } from "./vendor/three/GLTFLoader.js";
 
-const $ = (selector) => document.querySelector(selector);
-const escapeHtml = (value = "") => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-const money = (value) => value === "" || value == null ? "Not entered" : new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }).format(Number(value));
-const activityUrl = (value = "") => {
-  const raw = String(value).trim();
-  if (!raw) return "";
-  const url = /^https?:\/\//i.test(raw) ? raw : "https://" + raw;
-  try {
-    const parsed = new URL(url);
-    return ["http:", "https:"].includes(parsed.protocol) ? parsed.href : "";
-  } catch (_) {
-    return "";
+const joinButton = document.querySelector("#join-button");
+const joinDialog = document.querySelector("#join-dialog");
+const joinForm = document.querySelector("#join-form");
+const closeDialog = document.querySelector("#close-dialog");
+const formStatus = document.querySelector("#form-status");
+const liquidMounts = [];
+let updateRifleScene = () => {};
+
+const rifleCanvas = document.querySelector("#rifle-canvas");
+const rifleSection = document.querySelector("#rifle-section");
+const rifleBore = document.querySelector("#rifle-bore");
+const yearHeader = document.querySelector("#year-header");
+let liquidTransitionComplete = false;
+
+if (rifleCanvas && rifleSection) {
+  const renderer = new THREE.WebGLRenderer({
+    canvas: rifleCanvas,
+    alpha: true,
+    antialias: true
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.001, 20);
+  const rifleRoot = new THREE.Group();
+  scene.add(rifleRoot);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 1.8));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x242424, 2.8));
+  const key = new THREE.DirectionalLight(0xffffff, 6.5);
+  key.position.set(-2.5, 3.5, 4);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xb8d2ff, 4.6);
+  rim.position.set(3, -1, -3);
+  scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xffffff, 2.4);
+  fill.position.set(0, 0.5, -4);
+  scene.add(fill);
+
+  let rifleLoaded = false;
+  let muzzlePosition = new THREE.Vector3(0, 0.06, 0.56);
+  const muzzleAxisLocal = new THREE.Vector3(0, 0, 1);
+  let target = new THREE.Vector3();
+  const worldMuzzle = new THREE.Vector3();
+  const barrelAxis = new THREE.Vector3();
+  const alignmentEnd = 0.5;
+  const sidePosition = new THREE.Vector3(0.05, 0.17, 1.85);
+  const sideTarget = new THREE.Vector3(0, 0.03, 0);
+  const axisPosition = new THREE.Vector3();
+  const axisTarget = new THREE.Vector3();
+  let renderWidth = 0;
+  let renderHeight = 0;
+
+  const resizeRifle = () => {
+    const rect = rifleCanvas.getBoundingClientRect();
+    renderWidth = Math.max(1, Math.round(rect.width));
+    renderHeight = Math.max(1, Math.round(rect.height));
+    renderer.setSize(renderWidth, renderHeight, false);
+    camera.aspect = renderWidth / renderHeight;
+    camera.updateProjectionMatrix();
+  };
+
+  const renderRifle = () => {
+    if (rifleLoaded) renderer.render(scene, camera);
+  };
+
+  updateRifleScene = () => {
+    if (!rifleLoaded) return;
+    const scrollDistance = Math.max(1, rifleSection.offsetHeight - window.innerHeight);
+    const progress = Math.max(0, Math.min(1, (window.scrollY - rifleSection.offsetTop) / scrollDistance));
+    const introProgress = Math.max(0, Math.min(1, window.scrollY / Math.max(1, window.innerHeight * 0.82)));
+    const reveal = introProgress * introProgress * (3 - 2 * introProgress);
+    const turnStart = Math.max(
+      0,
+      Math.min(
+        alignmentEnd,
+        (window.innerHeight * 0.82 - rifleSection.offsetTop) / scrollDistance
+      )
+    );
+    const turn = Math.max(0, Math.min(1, (progress - turnStart) / Math.max(0.001, alignmentEnd - turnStart)));
+    const turnEase = turn * turn * turn * (turn * (turn * 6 - 15) + 10);
+    const zoomProgress = Math.max(0, (progress - alignmentEnd) / (1 - alignmentEnd));
+    const zoomEase = zoomProgress * zoomProgress * zoomProgress
+      * (zoomProgress * (zoomProgress * 6 - 15) + 10);
+    const collapsedWild = document.querySelector("#crt-canvas");
+    if (collapsedWild) {
+      collapsedWild.style.opacity = String(1 - reveal * reveal);
+    }
+
+    rifleRoot.rotation.y = -Math.PI / 2 + turnEase * Math.PI / 2;
+    rifleRoot.rotation.z = 0;
+    rifleRoot.position.y = THREE.MathUtils.lerp(-0.12, 0.46, turnEase);
+
+    rifleRoot.updateMatrixWorld(true);
+    worldMuzzle.copy(muzzlePosition).applyMatrix4(rifleRoot.matrixWorld);
+    barrelAxis.copy(muzzleAxisLocal).transformDirection(rifleRoot.matrixWorld).normalize();
+    const outsideDistance = 0.002 + 1.278 * Math.pow(1 - zoomEase, 3);
+    axisPosition.copy(worldMuzzle).addScaledVector(barrelAxis, outsideDistance);
+    axisTarget.copy(worldMuzzle).addScaledVector(barrelAxis, -0.34);
+    const alignment = turnEase;
+    camera.position.lerpVectors(sidePosition, axisPosition, alignment);
+    target.lerpVectors(sideTarget, axisTarget, alignment);
+    camera.lookAt(target);
+    camera.updateMatrixWorld(true);
+    camera.fov = 34;
+    camera.updateProjectionMatrix();
+    renderer.domElement.style.opacity = String(Math.sqrt(turn));
+    if (rifleBore) {
+      const boreProgress = Math.max(0, Math.min(1, (zoomProgress - 0.42) / 0.22));
+      const boreEase = boreProgress * boreProgress * (3 - 2 * boreProgress);
+      const projectedMuzzle = worldMuzzle.clone().project(camera);
+      const x = (projectedMuzzle.x * 0.5 + 0.5) * renderWidth;
+      const y = (-projectedMuzzle.y * 0.5 + 0.5) * renderHeight;
+      const finalDiameter = Math.hypot(renderWidth, renderHeight) * 1.45;
+      const diameter = 6 + boreEase * finalDiameter;
+      rifleBore.style.left = `${x}px`;
+      rifleBore.style.top = `${y}px`;
+      rifleBore.style.width = `${diameter}px`;
+      rifleBore.style.height = `${diameter}px`;
+      rifleBore.style.opacity = String(boreProgress > 0 ? Math.min(1, boreProgress * 2.5) : 0);
+      const liquidReveal = THREE.MathUtils.smoothstep(zoomProgress, 0.54, 0.6);
+      const meltProgress = Math.max(0, Math.min(1, (zoomProgress - 0.7) / 0.18));
+      const eraseYearProgress = THREE.MathUtils.smoothstep(meltProgress, 0.08, 1);
+      const revealYearProgress = eraseYearProgress;
+      const mask2026 = document.querySelector("#liquid-2026");
+      const mask2027 = document.querySelector("#liquid-2027");
+      if (mask2026) {
+        mask2026.style.opacity = liquidTransitionComplete
+          ? "0"
+          : String(liquidReveal * (1 - eraseYearProgress));
+        mask2026.style.transform = "translate(-50%, -50%)";
+      }
+      if (mask2027) {
+        mask2027.style.opacity = liquidTransitionComplete
+          ? "1"
+          : String(liquidReveal * revealYearProgress);
+        mask2027.style.transform = liquidTransitionComplete
+          ? "none"
+          : "translate(-50%, -50%)";
+      }
+      if (!liquidTransitionComplete) {
+        liquidMounts.forEach((mount) => {
+          mount.setSpeed(0);
+          const flowProgress = Math.max(0, Math.min(1, (zoomProgress - 0.54) / 0.459));
+          const startFrame = mount.parentElement.id === "liquid-2027" ? 3800 : 3500;
+          mount.setFrame(startFrame + flowProgress * 7200);
+        });
+      }
+      const mounted2027 = document.querySelector("#liquid-2027")?.paperShaderMount;
+      if (yearHeader && mounted2027) {
+        const headerProgress = THREE.MathUtils.smootherstep(zoomProgress, 0.88, 0.999);
+        const shouldStick = zoomProgress >= 0.999;
+        const shouldPreviewHeader = headerProgress > 0;
+        yearHeader.style.setProperty("--header-progress", String(headerProgress));
+        document.body.classList.toggle("is-year-header-preview", shouldPreviewHeader);
+        if (shouldPreviewHeader && mask2027.parentElement !== yearHeader) {
+          yearHeader.append(mask2027);
+          const wildCanvas = document.querySelector("#crt-canvas");
+          if (wildCanvas) yearHeader.append(wildCanvas);
+          if (mask2026) mask2026.style.opacity = "0";
+          window.dispatchEvent(new Event("resize"));
+        } else if (!shouldPreviewHeader && mask2027.parentElement === yearHeader) {
+          liquidTransitionComplete = false;
+          const glitchShell = document.querySelector(".logo-glitch-shell");
+          rifleBore.append(mask2027);
+          const wildCanvas = document.querySelector("#crt-canvas");
+          if (glitchShell && wildCanvas) glitchShell.append(wildCanvas);
+          mounted2027.setSpeed(0);
+          window.dispatchEvent(new Event("resize"));
+        }
+        if (shouldStick) {
+          liquidTransitionComplete = true;
+          document.body.classList.add("is-year-header");
+          mounted2027.setSpeed(0.46);
+        } else if (liquidTransitionComplete) {
+          liquidTransitionComplete = false;
+          document.body.classList.remove("is-year-header");
+          mounted2027.setSpeed(0);
+        }
+      }
+    }
+    renderRifle();
+  };
+
+  new GLTFLoader().loadAsync("assets/models/bolt-action-rifle.glb").then(({ scene: model }) => {
+    const box = new THREE.Box3().setFromObject(model);
+    const center = box.getCenter(new THREE.Vector3());
+    model.position.sub(center);
+    model.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = true;
+      if (object.material?.isMeshStandardMaterial) {
+        object.material.roughness = 0.32;
+        object.material.metalness = Math.min(0.92, object.material.metalness);
+      }
+    });
+    muzzlePosition.copy(new THREE.Vector3(0, 0.0856, 0.6432)).sub(center);
+    rifleRoot.add(model);
+    rifleLoaded = true;
+    resizeRifle();
+    updateRifleScene();
+    const faqSection = document.querySelector(".faq-section");
+    const faqItems = [...document.querySelectorAll(".faq-item")];
+    const faqTitle = document.querySelector(".faq-title");
+    if (faqSection && faqItems.length) {
+      const rect = faqSection.getBoundingClientRect();
+      const distance = Math.max(1, faqSection.offsetHeight - window.innerHeight);
+      const faqProgress = Math.max(0, Math.min(1, -rect.top / distance));
+      const titleReveal = THREE.MathUtils.smoothstep(faqProgress, 0, 0.12);
+      if (faqTitle) faqTitle.style.opacity = String(titleReveal);
+      faqItems.forEach((item, index) => {
+        const start = index / faqItems.length;
+        const end = (index + 1) / faqItems.length;
+        const itemProgress = Math.max(0, Math.min(1, (faqProgress - start) / (end - start)));
+        const fadeIn = THREE.MathUtils.smoothstep(itemProgress, 0, 0.22);
+        const fadeOut = THREE.MathUtils.smoothstep(itemProgress, 0.78, 1);
+        const opacity = fadeIn * (1 - fadeOut);
+        item.style.opacity = String(opacity);
+        item.style.transform = `translate(-50%, -50%) translateY(${(1 - fadeIn) * 28 - fadeOut * 28}px)`;
+      });
+    }
+  }).catch((error) => {
+    console.error("Could not load rifle model", error);
+  });
+
+  window.addEventListener("resize", () => {
+    resizeRifle();
+    updateRifleScene();
+  }, { passive: true });
+}
+
+const updateScrollState = () => {
+  document.body.classList.toggle("has-scrolled", window.scrollY > 80);
+  const hero = document.querySelector(".logo-hero");
+  const glitchShell = document.querySelector(".logo-glitch-shell");
+  const crtCanvas = document.querySelector("#crt-canvas");
+  const crtSnow = document.querySelector("#crt-snow");
+  const heroProgress = hero
+    ? Math.max(0, Math.min(1, -hero.getBoundingClientRect().top / Math.max(1, hero.offsetHeight * 0.82)))
+    : 0;
+  if (hero && glitchShell) {
+    const eased = heroProgress * heroProgress * (3 - 2 * heroProgress);
+    if (window.scrollY <= 1) {
+      glitchShell.style.position = "";
+      glitchShell.style.left = "";
+      glitchShell.style.top = "";
+      glitchShell.style.width = "";
+      glitchShell.style.height = "";
+      glitchShell.style.transform = "";
+      glitchShell.style.opacity = "1";
+      glitchShell.style.filter = "";
+      if (crtCanvas) {
+        crtCanvas.style.position = "";
+        crtCanvas.style.left = "";
+        crtCanvas.style.top = "";
+        crtCanvas.style.width = "min(72vw, 760px)";
+        crtCanvas.style.height = "auto";
+        crtCanvas.style.aspectRatio = "3 / 2";
+        crtCanvas.style.transform = "";
+      }
+      if (crtSnow) {
+        crtSnow.style.inset = "0";
+        crtSnow.style.width = "100vw";
+        crtSnow.style.height = "100vh";
+        crtSnow.style.transform = "none";
+      }
+    } else {
+      glitchShell.style.position = "fixed";
+      glitchShell.style.left = "0";
+      glitchShell.style.top = "0";
+      glitchShell.style.width = "100vw";
+      glitchShell.style.height = "100vh";
+      glitchShell.style.zIndex = "20";
+      glitchShell.style.pointerEvents = "none";
+      glitchShell.style.transformOrigin = "left top";
+      glitchShell.style.transform = "none";
+      glitchShell.style.opacity = String(1 - eased);
+      glitchShell.style.filter = `saturate(${1 - eased * 0.25}) brightness(${1 - eased * 0.08})`;
+      if (crtCanvas) {
+        const initialWidth = Math.min(window.innerWidth * 0.72, 760);
+        const logoScale = 1 - eased * 0.08;
+        const canvasWidth = initialWidth * logoScale;
+        const canvasHeight = canvasWidth * (2 / 3);
+        const canvasCenterX = window.innerWidth / 2;
+        const canvasCenterY = window.innerHeight / 2;
+        crtCanvas.style.position = "absolute";
+        crtCanvas.style.left = `${canvasCenterX}px`;
+        crtCanvas.style.top = `${canvasCenterY}px`;
+        crtCanvas.style.width = `${canvasWidth}px`;
+        crtCanvas.style.height = `${canvasHeight}px`;
+        crtCanvas.style.transform = "translate(-50%, -50%)";
+      }
+      if (crtSnow) {
+        crtSnow.style.position = "absolute";
+        crtSnow.style.inset = "0";
+        crtSnow.style.width = "100vw";
+        crtSnow.style.height = "100vh";
+        crtSnow.style.transform = "none";
+      }
+    }
+  }
+  updateRifleScene();
+  const faqSection = document.querySelector(".faq-section");
+  const faqItems = [...document.querySelectorAll(".faq-item")];
+  const faqTitle = document.querySelector(".faq-title");
+  if (faqSection && faqItems.length) {
+    const rect = faqSection.getBoundingClientRect();
+    const distance = Math.max(1, faqSection.offsetHeight - window.innerHeight);
+    const faqProgress = Math.max(0, Math.min(1, -rect.top / distance));
+    const titleReveal = THREE.MathUtils.smoothstep(faqProgress, 0, 0.12);
+    if (faqTitle) faqTitle.style.opacity = String(titleReveal);
+    faqItems.forEach((item, index) => {
+      const start = index / faqItems.length;
+      const end = (index + 1) / faqItems.length;
+      const itemProgress = Math.max(0, Math.min(1, (faqProgress - start) / (end - start)));
+      const fadeIn = THREE.MathUtils.smoothstep(itemProgress, 0, 0.22);
+      const fadeOut = THREE.MathUtils.smoothstep(itemProgress, 0.78, 1);
+      item.style.opacity = String(fadeIn * (1 - fadeOut));
+      item.style.transform = `translate(-50%, -50%) translateY(${(1 - fadeIn) * 28 - fadeOut * 28}px)`;
+    });
   }
 };
 
-function parseCsv(text) {
-  const rows = [];
-  let row = [];
-  let field = "";
-  let quoted = false;
-  for (let index = 0; index < text.length; index += 1) {
-    const char = text[index];
-    if (quoted && char === '"' && text[index + 1] === '"') { field += '"'; index += 1; }
-    else if (char === '"') quoted = !quoted;
-    else if (char === "," && !quoted) { row.push(field); field = ""; }
-    else if ((char === "\n" || char === "\r") && !quoted) {
-      if (char === "\r" && text[index + 1] === "\n") index += 1;
-      row.push(field);
-      if (row.some((cell) => cell !== "")) rows.push(row);
-      row = [];
-      field = "";
-    } else field += char;
-  }
-  if (field || row.length) { row.push(field); rows.push(row); }
-  const headers = rows.shift() || [];
-  return rows.map((cells) => Object.fromEntries(headers.map((header, index) => [header, cells[index] ?? ""])));
-}
+window.addEventListener("scroll", updateScrollState, { passive: true });
+updateScrollState();
 
-function showToast(message) {
-  const toast = $("#toast");
-  toast.textContent = message;
-  toast.classList.add("visible");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("visible"), 2500);
-}
-
-async function apiRequest(path, options = {}) {
-  const response = await fetch(path, { cache: "no-store", ...options, headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
-  const responseText = await response.text();
-  let payload = {};
-  try { payload = responseText ? JSON.parse(responseText) : {}; }
-  catch (_) { payload = { error: responseText || "Request failed (" + response.status + ")" }; }
-  if (!response.ok) throw new Error(payload.error || "Request failed");
-  return payload;
-}
-
-function updateAccountControl() {
-  const signedIn = Boolean(currentUser);
-  $("#sign-in-button").hidden = Boolean(currentUser);
-  $("#sign-out-button").hidden = !currentUser;
-  $("#signed-in-as").hidden = !currentUser;
-  $("#signed-in-as").textContent = currentUser ? currentUser.name : "";
-  $("#member-avatar").textContent = currentUser ? currentUser.name[0].toUpperCase() : "?";
-  $("#trip-shell").hidden = !signedIn || !tripDataLoaded;
-  $("#auth-gate").hidden = signedIn && tripDataLoaded;
-}
-
-function replaceActivity(activity) {
-  const index = records.findIndex((row) => row.type === "activity" && row.id === activity.id);
-  const record = { ...activity, type: "activity" };
-  if (index < 0) records.push(record);
-  else records[index] = record;
-}
-
-async function refreshActivities() {
-  const { activities } = await apiRequest("/api/activities");
-  records = records.filter((row) => row.type !== "activity");
-  activities.forEach(replaceActivity);
-  renderTimeline();
-  updateDashboardSummary();
-}
-
-async function refreshEntries() {
-  const { entries } = await apiRequest("/api/entries");
-  records = records.filter((row) => !["expense", "settlement"].includes(row.type));
-  records.push(...entries);
-  renderAccounts();
-  updateDashboardSummary();
-}
-
-function updateDashboardSummary() {
-  const summary = accountBalances();
-  const totalSpent = summary.paidExpenses.reduce((total, row) => total + (Number(row.amount) || 0), 0);
-  const entryCount = records.filter((row) => ["expense", "stay", "settlement"].includes(row.type)).length;
-  const latestActivity = records.filter((row) => row.type === "activity").slice(-1)[0];
-  const totalSpentElement = $("#dashboard-total-spent");
-  const expenseCountElement = $("#dashboard-expense-count");
-  const latestActivityElement = $("#dashboard-latest-activity");
-  if (totalSpentElement) totalSpentElement.textContent = `${money(totalSpent)} spent`;
-  if (expenseCountElement) expenseCountElement.textContent = `${entryCount} ${entryCount === 1 ? "account entry" : "account entries"}`;
-  if (latestActivityElement) latestActivityElement.textContent = latestActivity ? `${latestActivity.title} · ${formatDate(latestActivity.date)} · ${latestActivity.status === "done" ? "Confirmed" : "Awaiting confirmation"}` : "No activities yet";
-}
-
-async function loadTripData() {
-  const [trip, activityPayload, entryPayload] = await Promise.all([
-    apiRequest("/api/trip"),
-    apiRequest("/api/activities"),
-    apiRequest("/api/entries")
-  ]);
-  records = trip.records.filter((row) => row.type === "stay");
-  records.push(...entryPayload.entries);
-  activityPayload.activities.forEach(replaceActivity);
-  memberIbans = trip.member_ibans || {};
-  tripDataLoaded = true;
-  updateAccountControl();
-  render();
-}
-
-function openSignIn() {
-  if (!$("#sign-in-dialog").open) $("#sign-in-dialog").showModal();
-}
-
-function openMemberSettings() {
-  if (!currentUser) return openSignIn();
-  $("#member-iban-edit").value = memberIbans[currentUser.name] || "";
-  $("#member-iban-hint").textContent = "Your updated IBAN will be used wherever payment details are shown.";
-  $("#member-iban-hint").classList.remove("form-hint-error");
-  $("#member-dialog").showModal();
-}
-
-function updateSignInFields(name) {
-  const needsIban = Boolean(name) && !registeredMembers.includes(name);
-  const needsFelixPassword = name === "Felix";
-  $("#member-iban-group").hidden = !needsIban;
-  $("#member-iban").required = needsIban;
-  $("#felix-password-field").hidden = !needsFelixPassword;
-  $("#member-password").required = needsFelixPassword;
-  if (!name) $("#sign-in-hint").textContent = "Choose your name to join the trip.";
-  else if (needsIban) $("#sign-in-hint").textContent = "First sign-in: add your payment IBAN once.";
-  else $("#sign-in-hint").textContent = needsFelixPassword ? "Enter your admin password to continue." : "Select your name and continue.";
-}
-
-function openDeleteConfirmation(type, record) {
-  pendingDelete = { type, id: record.id };
-  $("#delete-dialog-title").textContent = `Delete ${record.title || (type === "activity" ? "activity" : "expense")}?`;
-  $("#delete-dialog-message").textContent = "This will remove the shared item for everyone in the trip.";
-  $("#delete-dialog").showModal();
-}
-
-async function copyIban(button) {
-  const iban = button.dataset.copyIban;
-  let copied = false;
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(iban);
-      copied = true;
-    }
-  } catch {}
-  if (!copied) {
-    const field = document.createElement("textarea");
-    field.value = iban;
-    field.style.position = "fixed";
-    field.style.opacity = "0";
-    document.body.appendChild(field);
-    field.select();
-    copied = document.execCommand("copy");
-    field.remove();
-  }
-  if (copied) {
-    button.textContent = "Copied";
-    window.setTimeout(() => { if (button.isConnected) button.textContent = "Copy"; }, 1400);
-  } else showToast("Could not copy IBAN");
-}
-
-function removeEntryFromView(id) {
-  records = records.filter((row) => row.id !== id);
-  render();
-}
-
-function accountBalances() {
-  const balances = Object.fromEntries(PEOPLE.map((person) => [person, 0]));
-  const obligations = Object.fromEntries(PEOPLE.map((person) => [person, Object.fromEntries(PEOPLE.map((other) => [other, 0]))]));
-  const paidExpenses = records.filter((row) => ["expense", "stay"].includes(row.type) && row.status !== "open" && Number(row.amount) > 0);
-  for (const row of paidExpenses) {
-    const cents = Math.round(Number(row.amount) * 100);
-    const share = Math.floor(cents / PEOPLE.length);
-    const extraCents = cents % PEOPLE.length;
-    PEOPLE.forEach((person, index) => { balances[person] -= share + (index < extraCents ? 1 : 0); });
-    if (PEOPLE.includes(row.paid_by)) {
-      balances[row.paid_by] += cents;
-      PEOPLE.forEach((person, index) => {
-        if (person !== row.paid_by) obligations[person][row.paid_by] += share + (index < extraCents ? 1 : 0);
-      });
-    }
-  }
-  for (const row of records.filter((entry) => entry.type === "settlement" && entry.status === "paid")) {
-    const cents = Math.round(Number(row.amount) * 100);
-    if (PEOPLE.includes(row.participant)) balances[row.participant] -= cents;
-    if (PEOPLE.includes(row.due_to)) balances[row.due_to] += cents;
-    if (PEOPLE.includes(row.participant) && PEOPLE.includes(row.due_to)) obligations[row.participant][row.due_to] -= cents;
-  }
-
-  const transfers = [];
-  PEOPLE.forEach((person, personIndex) => {
-    PEOPLE.slice(personIndex + 1).forEach((other) => {
-      const net = obligations[person][other] - obligations[other][person];
-      if (net > 0) transfers.push({ from: person, to: other, cents: net });
-      if (net < 0) transfers.push({ from: other, to: person, cents: -net });
-    });
-  });
-  return { balances, paidExpenses, transfers };
-}
-
-function personCard(person, summary) {
-  const paidRows = summary.paidExpenses.filter((row) => row.paid_by === person);
-  const paidSum = paidRows.reduce((total, row) => total + (Number(row.amount) || 0), 0);
-  const fairShare = summary.paidExpenses.reduce((total, row) => total + (Number(row.amount) || 0) / PEOPLE.length, 0);
-  const balanceCents = summary.balances[person];
-  const personTransfers = summary.transfers.filter((transfer) => transfer.from === person || transfer.to === person);
-  const remainder = personTransfers.length ? personTransfers.map((transfer) => {
-    if (transfer.from === person) {
-      const amount = money(transfer.cents / 100);
-      const payAction = currentUser?.name === person ? `<button class="pay-transfer" type="button" data-pay-to="${escapeHtml(transfer.to)}" data-pay-amount="${(transfer.cents / 100).toFixed(2)}">Pay ${escapeHtml(transfer.to)} · ${escapeHtml(amount)}</button>` : `<span>Pay ${escapeHtml(transfer.to)} ${escapeHtml(amount)}</span>`;
-      return `<div>${payAction}</div>`;
-    }
-    return `<div>Receive ${escapeHtml(money(transfer.cents / 100))} from ${escapeHtml(transfer.from)}</div>`;
-  }).join("") : `<div>${balanceCents === 0 ? "All settled" : "No payment needed"}</div>`;
-  const balanceClass = balanceCents > 0 ? "money-positive" : balanceCents < 0 ? "money-open" : "";
-  const signedBalance = balanceCents > 0 ? `+${money(balanceCents / 100)}` : balanceCents < 0 ? `−${money(Math.abs(balanceCents) / 100)}` : money(0);
-  return `<article class="person">
-    <div class="person-head"><span class="person-initial">${person[0]}</span><span class="person-name">${person}</span></div>
-    <div class="person-stat"><span>Paid</span><strong>${escapeHtml(money(paidSum))}</strong></div>
-    <div class="person-stat"><span>Share (÷ 4)</span><strong>${escapeHtml(money(fairShare))}</strong></div>
-    <div class="person-stat"><span>Remainder</span><strong class="${balanceClass}">${escapeHtml(signedBalance)}</strong></div>
-    <div class="person-remainder">${remainder}</div>
-  </article>`;
-}
-
-function memberIcon(person) {
-  const name = PEOPLE.includes(person) ? person : "Unknown member";
-  const initial = PEOPLE.includes(person) ? person[0] : "?";
-  return `<span class="member-chip" title="${escapeHtml(name)}" aria-label="${escapeHtml(name)}">${initial}</span>`;
-}
-
-function renderAccounts() {
-  const summary = accountBalances();
-  $("#people-grid").innerHTML = PEOPLE.map((person) => personCard(person, summary)).join("");
-  const entries = records.filter((row) => ["expense", "stay", "settlement"].includes(row.type));
-  $("#ledger-count").textContent = `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`;
-  const expenseRows = entries.map((row) => {
-    const isDebt = row.type === "settlement";
-    const payerLabel = isDebt ? `${memberIcon(row.participant)}<span class="payer-arrow" aria-hidden="true">→</span>${memberIcon(row.due_to)}` : memberIcon(row.paid_by);
-    const state = row.status === "paid" ? "paid" : row.status === "open" ? "open" : "neutral";
-    const statusText = row.status === "paid" ? "Paid" : row.status === "open" ? "To pay" : "To confirm";
-    const splitDetail = [row.details, ["expense", "stay"].includes(row.type) ? `Shared equally · ${money((Number(row.amount) || 0) / PEOPLE.length)} each` : ""].filter(Boolean).join(" · ");
-    const canManage = currentUser && (currentUser.role === "admin" || row.created_by === currentUser.name || (row.type === "expense" && row.paid_by === currentUser.name));
-    const actions = canManage && ["expense", "settlement", "stay"].includes(row.type) ? `<div class="expense-actions"><button class="expense-action" type="button" data-edit-entry="${escapeHtml(row.id)}">Edit</button><button class="expense-action" type="button" data-delete-entry="${escapeHtml(row.id)}">Delete</button></div>` : "";
-    return `<div class="expense-row">
-      <div class="expense-name">${escapeHtml(row.title || (isDebt ? "Payment" : "Expense"))}<span class="expense-detail">${escapeHtml(splitDetail || (isDebt ? `Owes ${row.due_to || ""}` : ""))}</span></div>
-      <div class="expense-payer"><span class="status-label status-${state}">${statusText}</span>${payerLabel}</div>
-      <div class="expense-amount">${escapeHtml(money(row.amount))}</div>
-      ${actions}
-    </div>`;
-  });
-  $("#expense-list").innerHTML = expenseRows.length ? expenseRows.join("") : `<p class="empty-state">No expenses or payments added yet.</p>`;
-}
-
-function formatDate(date) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-}
-
-function renderTimeline() {
-  const columnHead = `<div class="timeline-head"><span>Day</span><div class="timeline-head-content"><span>Activity</span><span>Status</span><span>Likes</span></div></div>`;
-  $("#timeline").innerHTML = columnHead + DATES.map((date) => {
-    const dayActivities = records.filter((row) => row.type === "activity" && row.date === date).sort((first, second) => (first.time || "99:99").localeCompare(second.time || "99:99"));
-    const content = dayActivities.length ? dayActivities.map((row) => {
-      const status = row.status === "done" ? "confirmed" : "neutral";
-      const isProposal = row.status !== "done";
-      const previewDisabled = previewMode ? ' disabled aria-disabled="true"' : "";
-      const label = isProposal ? "Proposal · awaiting confirmation" : "Confirmed";
-      const time = row.time ? `<time datetime="${escapeHtml(`${row.date}T${row.time}`)}">${escapeHtml(row.time)}</time>` : "";
-      const url = activityUrl(row.url);
-      const link = url ? '<a class="activity-link" href="' + escapeHtml(url) + '" target="_blank" rel="noreferrer">Open website <img src="arrow-icon.png" alt="" aria-hidden="true"></a>' : "";
-      const details = [time, escapeHtml(row.location), escapeHtml(row.details)].filter(Boolean).join(" · ");
-      const activityDetail = [details, link].filter(Boolean).join("");
-      const liked = currentUser && (row.likes || []).includes(currentUser.name);
-      const likerNames = row.likes || [];
-      const isAdmin = currentUser?.role === "admin" && currentUser?.name === "Felix";
-      const likeButton = !isAdmin || isProposal ? `<button class="activity-like" type="button" data-like-activity="${escapeHtml(row.id)}" aria-pressed="${Boolean(liked)}"${previewDisabled}>${liked ? "Liked" : "Like"}</button>` : "";
-      const confirmButton = isProposal && isAdmin ? `<button class="activity-confirm" type="button" data-confirm-activity="${escapeHtml(row.id)}"${previewDisabled}>Confirm</button>` : "";
-      const canManage = currentUser && (isAdmin || row.created_by === currentUser.name);
-      const editDelete = canManage ? `<button class="activity-action" type="button" data-edit-activity="${escapeHtml(row.id)}"${previewDisabled}>Edit</button><button class="activity-action" type="button" data-delete-activity="${escapeHtml(row.id)}"${previewDisabled}>Delete</button>` : "";
-      const undoConfirm = row.status === "done" && isAdmin ? `<button class="activity-action" type="button" data-unconfirm-activity="${escapeHtml(row.id)}"${previewDisabled}>Undo confirmation</button>` : "";
-      const likerIcons = likerNames.map(memberIcon).join("");
-      const likerLabel = likerNames.length ? `Liked by ${likerNames.join(", ")}` : "No likes yet";
-      return `<div class="activity"><div class="activity-main"><span class="activity-title">${escapeHtml(row.title)}</span><span class="activity-detail">${activityDetail}</span></div><div class="activity-status-column"><span class="status-label status-${status} activity-status">${label}</span><div class="activity-actions">${confirmButton}${undoConfirm}${editDelete}</div></div><div class="activity-likes" aria-label="${escapeHtml(likerLabel)}"><div class="like-avatars">${likerIcons}</div>${likeButton}</div></div>`;
-    }).join("") : `<div class="activity-empty">Nothing planned yet</div>`;
-    const dateBits = formatDate(date).split(" ");
-    return `<article class="day-row"><div class="day-label"><span class="day-name">${dateBits[0]}</span><span class="day-date">${dateBits.slice(1).join(" ")}</span></div><div class="day-entries">${content}</div></article>`;
-  }).join("");
-}
-
-function render() {
-  renderAccounts();
-  renderTimeline();
-  updateDashboardSummary();
-}
-
-function setView() {
-  const view = new URLSearchParams(window.location.search).get("view") || "dashboard";
-  const navigation = performance.getEntriesByType("navigation")[0];
-  const requestedView = navigation?.type === "reload" ? "dashboard" : view;
-  const validViews = ["dashboard", "accounts", "itinerary", "stay"];
-  const activeView = validViews.includes(requestedView) ? requestedView : "dashboard";
-  const viewTitles = { dashboard: "Jura", accounts: "Accounts", itinerary: "Timeline", stay: "Accommodation" };
-  validViews.forEach((name) => { $(`#${name}`).hidden = name !== activeView; });
-  if (previewMode) {
-    document.querySelectorAll('a[href^="?view="]').forEach((link) => {
-      const target = new URL(link.href, window.location.href);
-      target.searchParams.set("preview", "1");
-      link.href = `${target.pathname}${target.search}${target.hash}`;
-    });
-  }
-  document.body.classList.toggle("dashboard-view", activeView === "dashboard");
-  document.title = `${viewTitles[activeView]} / October 2026`;
-}
-
-function initLandingMotion() {
-  const animated = document.querySelectorAll(".landing-hero, .landing-panel");
-  if (!animated.length) return;
-  if ("IntersectionObserver" in window) {
-    const reveal = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) reveal.unobserve(entry.target), entry.target.classList.add("is-visible");
-      });
-    }, { threshold: 0.15 });
-    animated.forEach((element) => reveal.observe(element));
-  } else animated.forEach((element) => element.classList.add("is-visible"));
-
-  const images = document.querySelectorAll(".landing-panel-image img, .landing-panel-image-only > img");
-  let ticking = false;
-  const moveImages = () => {
-    images.forEach((image) => {
-      const bounds = image.closest(".landing-panel").getBoundingClientRect();
-      const offset = Math.max(-22, Math.min(22, (window.innerHeight / 2 - (bounds.top + bounds.height / 2)) * 0.045));
-      image.style.transform = `translateY(${offset}px)`;
-    });
-    ticking = false;
+function scheduleHeroGlitch() {
+  const burst = () => {
+    document.body.classList.remove("is-hero-glitch-quiet");
+    document.body.classList.add("is-hero-glitching");
+    window.setTimeout(() => {
+      document.body.classList.remove("is-hero-glitching");
+      document.body.classList.add("is-hero-glitch-quiet");
+    }, 450 + Math.random() * 950);
   };
-  window.addEventListener("scroll", () => {
-    if (!ticking) window.requestAnimationFrame(moveImages), ticking = true;
-  }, { passive: true });
-  moveImages();
+
+  burst();
+  window.setInterval(() => {
+    document.body.classList.remove("is-hero-glitch-quiet", "is-hero-glitching");
+    window.setTimeout(burst, 2200 + Math.random() * 3800);
+  }, 5200);
 }
 
-function field(name, label, options = {}) {
-  const id = `field-${name}`;
-  const required = options.required ? "required" : "";
-  if (options.select) return `<div class="field"><label for="${id}">${label}</label><select id="${id}" name="${name}" ${required}>${options.select.map((option) => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`).join("")}</select></div>`;
-  if (options.textarea) return `<div class="field"><label for="${id}">${label}</label><textarea id="${id}" name="${name}" ${required} placeholder="${escapeHtml(options.placeholder || "")}"></textarea></div>`;
-  return `<div class="field"><label for="${id}">${label}</label><input id="${id}" name="${name}" type="${options.type || "text"}" ${required} ${options.step ? `step="${options.step}"` : ""} placeholder="${escapeHtml(options.placeholder || "")}"></div>`;
-}
+scheduleHeroGlitch();
 
-function openEntry(kind, existingRecord = null, presetValues = {}) {
-  if (!currentUser) {
-    pendingEntryKind = kind;
-    openSignIn();
-    return;
-  }
-  activeKind = kind;
-  activePaymentTarget = kind === "payment" ? presetValues.due_to || "" : "";
-  editingRecordId = existingRecord?.id || "";
-  const configs = {
-    activity: {
-      title: "Propose an activity", fields: field("date", "Day", { type: "date", required: true }) + field("time", "Time (optional)", { type: "time" }) + field("title", "Activity", { required: true }) + field("location", "Place") + field("url", "Website URL", { type: "url", placeholder: "https://…" }) + field("details", "Notes", { textarea: true })
-    },
-    expense: {
-      title: "Add an expense", fields: field("title", "What was it for?", { required: true }) + field("details", "Notes") + field("paid_by", "Paid by", { select: PEOPLE.map((person) => ({ value: person, label: person })) }) + field("amount", "Amount in EUR", { type: "number", step: "0.01", placeholder: "Leave blank if unknown" }) + field("status", "Payment status", { select: [{ value: "paid", label: "Paid" }, { value: "open", label: "Still to pay" }] })
-    },
-    stay: {
-      title: "Edit accommodation payment", fields: field("paid_by", "Paid by", { select: PEOPLE.map((person) => ({ value: person, label: person })) }) + field("amount", "Amount in EUR", { type: "number", step: "0.01", required: true }) + field("status", "Payment status", { select: [{ value: "paid", label: "Paid" }, { value: "open", label: "Still to pay" }] })
-    },
-    settlement: {
-      title: "Add a payment", fields: field("participant", "Who owes?", { select: PEOPLE.map((person) => ({ value: person, label: person })) }) + field("due_to", "Paying to", { select: PEOPLE.map((person) => ({ value: person, label: person })) }) + field("amount", "Amount in EUR", { type: "number", step: "0.01", required: true }) + field("status", "Status", { select: [{ value: "open", label: "Still to pay" }, { value: "paid", label: "Settled" }] })
-    }
-  };
-  const config = kind === "payment"
-    ? { title: `Pay ${activePaymentTarget}`, fields: field("amount", "Amount in EUR", { type: "number", step: "0.01", required: true, placeholder: "Enter the amount sent" }) }
-    : configs[kind];
-  const hints = {
-    activity: "Your proposal will be visible to all signed-in members. Add one website URL; saving a new one replaces the previous link.",
-    expense: "A €100 dinner adds €25 to each share and gives the payer €75 net credit. Add an expense to compensate or pay directly; preferably settle the remainder at the very end.",
-    stay: "The accommodation cost is split equally four ways.",
-    settlement: "Record a payment from one member to another. Paid transfers reduce the remaining balance.",
-    payment: "Enter the amount you sent. It will reduce the amount you owe."
-  };
-  $("#dialog-title").textContent = existingRecord ? `Edit ${kind === "activity" ? "activity" : kind === "settlement" ? "payment" : kind === "stay" ? "accommodation payment" : "expense"}` : config.title;
-  $("#entry-hint").textContent = existingRecord ? "Your changes will be shared with the trip." : hints[kind];
-  $("#entry-hint").classList.remove("form-hint-error");
-  $("#submit-entry").textContent = existingRecord ? "Save changes" : kind === "activity" ? "Submit proposal" : kind === "payment" ? "Record payment" : "Add to trip";
-  const recipientIban = memberIbans[activePaymentTarget] || "";
-  $("#payment-recipient").hidden = kind !== "payment";
-  $("#tip-actions").hidden = kind !== "payment";
-  $("#payment-recipient-name").textContent = activePaymentTarget;
-  $("#payment-recipient-iban").textContent = recipientIban || "IBAN not added yet";
-  $("#copy-payment-iban").hidden = !recipientIban;
-  $("#copy-payment-iban").dataset.copyIban = recipientIban;
-  $("#form-fields").innerHTML = config.fields;
-  const initialValues = existingRecord || presetValues;
-  if (initialValues) {
-    Object.entries(initialValues).forEach(([name, value]) => {
-      const control = $(`#field-${name}`);
-      if (control) control.value = value ?? "";
-    });
-  }
-  if (kind === "activity") $("#field-date").min = DATES[0], $("#field-date").max = DATES[3];
-  $("#entry-dialog").showModal();
-}
-
-$("#entry-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const submitButton = $("#submit-entry");
-  const values = Object.fromEntries(new FormData(form).entries());
-  if (activeKind === "settlement" && values.participant === values.due_to) { showToast("Choose two different people"); return; }
-  const isEditing = Boolean(editingRecordId);
-  const entryKind = activeKind === "payment" ? "settlement" : activeKind;
-  const record = { ...Object.fromEntries(HEADERS.map((header) => [header, ""])), ...values, type: entryKind, participant: activeKind === "payment" ? currentUser.name : values.participant, due_to: activeKind === "payment" ? activePaymentTarget : values.due_to, status: activeKind === "activity" ? (isEditing ? records.find((row) => row.id === editingRecordId)?.status || "pending" : "pending") : activeKind === "payment" ? "paid" : values.status, id: editingRecordId || `${entryKind}-${Date.now()}` };
-  if (activeKind === "activity") {
-    try {
-      const route = isEditing ? `/api/activities/${encodeURIComponent(editingRecordId)}` : "/api/activities";
-      const payload = isEditing ? { ...record, action: "update" } : record;
-      const { activity } = await apiRequest(route, { method: "POST", body: JSON.stringify(payload) });
-      replaceActivity(activity);
-      $("#entry-dialog").close();
-      form.reset();
-      editingRecordId = "";
-      renderTimeline();
-      showToast(isEditing ? "Activity updated" : "Proposal shared with the trip");
-    } catch (error) {
-      showToast(error.message);
-    }
-    return;
-  }
-  try {
-    submitButton.disabled = true;
-    submitButton.textContent = "Saving…";
-    const isStay = activeKind === "stay";
-    const route = isStay ? "/api/stay" : isEditing ? `/api/entries/${encodeURIComponent(editingRecordId)}` : "/api/entries";
-    const payload = isEditing ? { ...record, action: "update" } : record;
-    const { entry } = await apiRequest(route, { method: "POST", body: JSON.stringify(payload) });
-    if (isStay) {
-      const index = records.findIndex((row) => row.type === "stay");
-      if (index >= 0) records[index] = entry;
-      else records.push(entry);
-    } else if (isEditing) {
-      const index = records.findIndex((row) => row.id === entry.id);
-      if (index >= 0) records[index] = entry;
-    } else records.push(entry);
-    $("#entry-dialog").close();
-    form.reset();
-    editingRecordId = "";
-    activePaymentTarget = "";
-    $("#payment-recipient").hidden = true;
-    render();
-    showToast(isEditing ? "Entry updated" : activeKind === "payment" ? "Payment recorded" : "Added to the shared accounts");
-  } catch (error) {
-    $("#entry-hint").textContent = error.message;
-    $("#entry-hint").classList.add("form-hint-error");
-  } finally {
-    submitButton.disabled = false;
-    submitButton.textContent = isEditing ? "Save changes" : activeKind === "activity" ? "Submit proposal" : activeKind === "payment" ? "Record payment" : "Add to trip";
-  }
+joinButton.addEventListener("click", () => {
+  joinDialog.showModal();
+  showSignupStep(1);
+  updateSlot();
+  joinDialog.querySelector("input").focus();
 });
 
-document.querySelectorAll("[data-open]").forEach((button) => button.addEventListener("click", () => openEntry(button.dataset.open)));
-$("#copy-payment-iban").addEventListener("click", (event) => copyIban(event.currentTarget));
-document.querySelectorAll("[data-tip]").forEach((button) => button.addEventListener("click", () => window.alert("Just kidding")));
-$("#people-grid").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-copy-iban]");
-  if (button) {
-    copyIban(button);
-    return;
-  }
-  const payButton = event.target.closest("[data-pay-to]");
-  if (!payButton) return;
-  event.preventDefault();
-  if (!currentUser) {
-    openSignIn();
-    return;
-  }
-  openEntry("payment", null, {
-    participant: currentUser.name,
-    due_to: payButton.dataset.payTo,
-    amount: payButton.dataset.payAmount,
-    status: "paid"
+closeDialog.addEventListener("click", () => {
+  joinDialog.close();
+  showSignupStep(1);
+});
+
+joinDialog.addEventListener("click", (event) => {
+  if (event.target === joinDialog) joinDialog.close();
+});
+
+let signupStep = 1;
+const signupSteps = [...document.querySelectorAll(".signup-step")];
+const stepDots = [...document.querySelectorAll(".step-dot")];
+const stepProgress = document.querySelector(".step-progress");
+const slotInputs = [...document.querySelectorAll('input[name="slot"]')];
+const amountInput = document.querySelector("#amount");
+const amountPointer = document.querySelector("#amount-pointer");
+const amountReaction = document.querySelector("#amount-reaction");
+const slotDescription = document.querySelector("#slot-description");
+const subtotal = document.querySelector("#subtotal");
+const paymentAmount = document.querySelector("#payment-amount");
+const confirmationPending = document.querySelector("#confirmation-pending");
+const confirmationConfirmed = document.querySelector("#confirmation-confirmed");
+const signupNext = document.querySelector("#signup-next");
+let paymentUrl = "https://revolut.me/felix_augustin";
+
+const slotDescriptions = {
+  "19:30": "Für Essen und Drinks ist gesorgt: selbstgemachte Loaded Potatoes, Tacos und Jerk Chicken vom Holzkohlegrill. Dazu gibt's Bier, Wein ohne Ende und Champagner. Sag uns einfach im Notizfeld deiner Zahlung Bescheid, wenn du vegetarisch isst oder noch Wünsche hast. Falls du bis zum 21. absagen musst, bekommst du den vollen Betrag zurück.",
+  "21:30": "Du kannst nach dem Essen kommen und deine eigenen Getränke mitbringen."
+};
+
+function showSignupStep(step) {
+  signupStep = step;
+  joinDialog.classList.toggle("show-slot-description", step === 2);
+  signupSteps.forEach((panel) => {
+    panel.classList.toggle("active", Number(panel.dataset.step) === step);
   });
-});
-$("#expense-list").addEventListener("click", async (event) => {
-  const editButton = event.target.closest("[data-edit-entry]");
-  const deleteButton = event.target.closest("[data-delete-entry]");
-  if (editButton) {
-    const record = records.find((row) => row.id === editButton.dataset.editEntry);
-    if (record) openEntry(record.type, record);
-    return;
+  stepDots.forEach((dot, index) => dot.classList.toggle("active", index + 1 <= step));
+  stepProgress.setAttribute("aria-label", `Schritt ${step} von 3`);
+  formStatus.textContent = "";
+
+  if (step === 3) {
+    const selectedSlot = document.querySelector('input[name="slot"]:checked')?.value;
+    const needsConfirmation = selectedSlot === "19:30";
+    confirmationPending.hidden = !needsConfirmation;
+    confirmationConfirmed.hidden = needsConfirmation;
+    signupNext.textContent = "Fertig";
+  } else {
+    signupNext.textContent = "Weiter";
   }
-  if (!deleteButton) return;
-  const record = records.find((row) => row.id === deleteButton.dataset.deleteEntry);
-  if (record) openDeleteConfirmation(record.type === "stay" ? "stay" : "entry", record);
-});
-$("#timeline").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-confirm-activity], [data-like-activity], [data-edit-activity], [data-delete-activity], [data-unconfirm-activity]");
-  if (!button) return;
-  const activityId = button.dataset.editActivity || button.dataset.deleteActivity || button.dataset.confirmActivity || button.dataset.likeActivity || button.dataset.unconfirmActivity;
-  const record = records.find((row) => row.id === activityId);
-  if (button.dataset.editActivity) {
-    if (record) openEntry("activity", record);
-    return;
+}
+
+function updateSlot() {
+  const selectedSlot = document.querySelector('input[name="slot"]:checked')?.value;
+  const isPaidSlot = selectedSlot === "19:30";
+  if (slotDescription) slotDescription.textContent = slotDescriptions[selectedSlot] || "";
+  subtotal.textContent = isPaidSlot ? "15,00 €" : "0,00 €";
+  paymentAmount.hidden = !isPaidSlot;
+  if (amountInput) amountInput.disabled = !isPaidSlot;
+  if (isPaidSlot && amountInput) {
+    subtotal.textContent = `${Number(amountInput.value).toFixed(2).replace(".", ",")} €`;
   }
-  if (button.dataset.deleteActivity) {
-    if (record) openDeleteConfirmation("activity", record);
-    return;
-  }
-  if (!currentUser) {
-    pendingLikeId = button.dataset.likeActivity || "";
-    openSignIn();
-    return;
-  }
-  const action = button.dataset.confirmActivity ? "confirm" : button.dataset.unconfirmActivity ? "unconfirm" : "like";
-  const id = button.dataset.confirmActivity || button.dataset.likeActivity || button.dataset.unconfirmActivity;
-  apiRequest("/api/activities/action", { method: "POST", body: JSON.stringify({ id, action }) }).then(({ activity }) => {
-    replaceActivity(activity);
-    renderTimeline();
-    showToast(action === "confirm" ? "Proposal confirmed" : action === "unconfirm" ? "Confirmation undone" : "Reaction saved");
-  }).catch((error) => showToast(error.message));
-});
-$("#close-dialog").addEventListener("click", () => { editingRecordId = ""; $("#entry-dialog").close(); });
-$("#cancel-dialog").addEventListener("click", () => { editingRecordId = ""; $("#entry-dialog").close(); });
-$("#close-delete").addEventListener("click", () => $("#delete-dialog").close());
-$("#cancel-delete").addEventListener("click", () => $("#delete-dialog").close());
-$("#delete-dialog").addEventListener("close", () => { pendingDelete = null; });
-$("#confirm-delete").addEventListener("click", async () => {
-  if (!pendingDelete) return;
-  const target = pendingDelete;
-  const route = target.type === "activity" ? `/api/activities/${encodeURIComponent(target.id)}` : target.type === "stay" ? "/api/stay" : `/api/entries/${encodeURIComponent(target.id)}`;
-  const button = $("#confirm-delete");
-  button.disabled = true;
-  try {
-    await apiRequest(route, { method: "POST", body: JSON.stringify({ action: "delete" }) });
-    records = records.filter((row) => row.id !== target.id);
-    $("#delete-dialog").close();
-    render();
-    showToast(target.type === "activity" ? "Activity deleted" : "Entry deleted");
-  } catch (error) {
-    showToast(error.message);
-  } finally {
-    button.disabled = false;
-  }
-});
-$("#sign-in-button").addEventListener("click", openSignIn);
-$("#gate-sign-in").addEventListener("click", openSignIn);
-$("#member-avatar").addEventListener("click", openMemberSettings);
-$("#close-sign-in").addEventListener("click", () => $("#sign-in-dialog").close());
-$("#close-member-dialog").addEventListener("click", () => $("#member-dialog").close());
-$("#cancel-member-dialog").addEventListener("click", () => $("#member-dialog").close());
-$("#member-name").addEventListener("change", (event) => {
-  updateSignInFields(event.target.value);
-});
-$("#sign-in-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const values = Object.fromEntries(new FormData(form).entries());
-  try {
-    const { user } = await apiRequest("/api/login", { method: "POST", body: JSON.stringify(values) });
-    currentUser = user;
-    if (!registeredMembers.includes(user.name)) registeredMembers.push(user.name);
-    await loadTripData();
-    $("#sign-in-dialog").close();
-    form.reset();
-    updateSignInFields("");
-    if (pendingEntryKind) {
-      const kind = pendingEntryKind;
-      pendingEntryKind = "";
-      openEntry(kind);
-    }
-    if (pendingLikeId) {
-      const id = pendingLikeId;
-      pendingLikeId = "";
-      const { activity } = await apiRequest("/api/activities/action", { method: "POST", body: JSON.stringify({ id, action: "like" }) });
-      replaceActivity(activity);
-      renderTimeline();
-    }
-  } catch (error) {
-    currentUser = null;
-    tripDataLoaded = false;
-    updateAccountControl();
-    $("#sign-in-hint").textContent = error.message;
-  }
-});
-$("#member-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const saveButton = form.querySelector("button[type=\"submit\"]");
-  const values = Object.fromEntries(new FormData(form).entries());
-  try {
-    saveButton.disabled = true;
-    saveButton.textContent = "Saving…";
-    const isEmpty = !values.iban.trim();
-    const { member_iban: iban } = await apiRequest(isEmpty ? "/api/member-iban/clear" : "/api/member-iban", {
-      method: "POST",
-      body: JSON.stringify(isEmpty ? {} : values)
-    });
-    memberIbans[currentUser.name] = iban;
-    $("#member-dialog").close();
-    showToast(iban ? "IBAN updated" : "IBAN cleared");
-  } catch (error) {
-    $("#member-iban-hint").textContent = error.message;
-    $("#member-iban-hint").classList.add("form-hint-error");
-  } finally {
-    saveButton.disabled = false;
-    saveButton.textContent = "Save changes";
-  }
-});
-$("#sign-out-button").addEventListener("click", async () => {
-  try { await apiRequest("/api/logout", { method: "POST", body: "{}" }); }
-  catch (error) { showToast(error.message); }
-  if ($("#sign-in-dialog").open) $("#sign-in-dialog").close();
-  currentUser = null;
-  tripDataLoaded = false;
-  records = [];
-  memberIbans = {};
-  updateAccountControl();
-});
-setView();
-initLandingMotion();
-if (previewMode) {
-  document.body.classList.add("preview-mode");
-  const notice = document.createElement("div");
-  notice.className = "preview-notice";
-  notice.textContent = "Read-only preview · changes are not saved";
-  document.body.prepend(notice);
-  currentUser = { name: "Felix", role: "admin" };
-  records = [
-    { type: "stay", id: "stay-preview", title: "Au Vieux Pin", details: "A bastide for 2 to 6 people", paid_by: "Felix", amount: "909", status: "paid", created_by: "Felix" },
-    { type: "activity", id: "activity-preview", date: "2026-10-17", time: "10:30", title: "Domaine Overnoy", details: "Requested; awaiting confirmation", location: "Domaine Overnoy", status: "pending", created_by: "Felix", likes: ["Kai", "Giulio"] },
-    { type: "activity", id: "activity-preview-lunch", date: "2026-10-17", time: "12:30", title: "Lunch in Arbois", details: "A relaxed stop between vineyard visits.", location: "Arbois", status: "pending", created_by: "Giulio", likes: ["Lucia"] },
-    { type: "activity", id: "activity-preview-walk", date: "2026-10-18", time: "10:00", title: "Explore Château-Chalon", details: "A village walk with views across the vineyards.", location: "Château-Chalon", status: "done", created_by: "Lucia", likes: ["Kai", "Giulio", "Felix"] }
+  updatePaymentLink();
+}
+
+function updatePaymentLink() {
+  const values = new FormData(joinForm);
+  const firstName = String(values.get("firstName") || "").trim();
+  const lastName = String(values.get("lastName") || "").trim();
+  const amount = amountInput ? Number(amountInput.value) : 15;
+  const note = [firstName, lastName].filter(Boolean).join(" ");
+  const encodedNote = encodeURIComponent(note);
+  paymentUrl = `https://revolut.me/felix_augustin?amount=${Math.round(amount * 100)}&currency=EUR&note=${encodedNote}`;
+}
+
+const paymentReactions = [
+  "Wasser 😢",
+  "Radler 🥺",
+  "Bier 🤔",
+  "Wein 🫡",
+  "Cocktails 😎",
+  "Champagner 🍾"
+];
+
+function updateAmountPointer() {
+  if (!amountInput || !amountPointer) return;
+  const amount = Number(amountInput.value);
+  const progress = (amount - Number(amountInput.min)) / (Number(amountInput.max) - Number(amountInput.min));
+  const thumbStops = [
+    [229, 57, 53],
+    [241, 194, 50],
+    [66, 180, 106]
   ];
-  tripDataLoaded = true;
-  updateAccountControl();
-  render();
-} else {
-apiRequest("/api/session").then(async ({ user, registered_members: registeredMembersFromServer }) => {
-  registeredMembers = registeredMembersFromServer || [];
-  currentUser = user;
-  if (currentUser) await loadTripData();
-  else updateAccountControl();
-}).catch(() => {
-  currentUser = null;
-  tripDataLoaded = false;
-  updateAccountControl();
-  showToast("Shared trip server is unavailable");
-});
-window.setInterval(() => {
-  if (!currentUser || previewMode) return;
-  refreshActivities().catch(() => {});
-  refreshEntries().catch(() => {});
-}, 5000);
+  const stopProgress = progress * 2;
+  const stopIndex = Math.min(1, Math.floor(stopProgress));
+  const localProgress = stopProgress - stopIndex;
+  const start = thumbStops[stopIndex];
+  const end = thumbStops[stopIndex + 1];
+  const thumbColor = `rgb(${start.map((channel, index) =>
+    Math.round(channel + (end[index] - channel) * localProgress)
+  ).join(", ")})`;
+  amountInput.style.setProperty("--thumb-color", thumbColor);
+  amountPointer.hidden = false;
+  const reactionIndex = amount <= 11 ? 0
+    : amount <= 12 ? 1
+      : amount <= 14 ? 2
+        : amount <= 16 ? 3
+          : amount <= 18 ? 4
+            : 5;
+  amountReaction.textContent = paymentReactions[reactionIndex];
+  const sliderWidth = amountInput.getBoundingClientRect().width;
+  const pointerWidth = amountPointer.getBoundingClientRect().width;
+  const targetX = progress * sliderWidth;
+  const halfPointer = pointerWidth / 2;
+  const bubbleX = Math.max(halfPointer + 2, Math.min(sliderWidth - halfPointer - 2, targetX));
+  amountPointer.style.left = `${bubbleX}px`;
+  const tipX = Math.max(6, Math.min(pointerWidth - 6, targetX - bubbleX + halfPointer));
+  amountPointer.style.setProperty("--pointer-tip", `${tipX}px`);
 }
+
+slotInputs.forEach((input) => input.addEventListener("change", updateSlot));
+amountInput.addEventListener("input", () => {
+  subtotal.textContent = `${Number(amountInput.value).toFixed(2).replace(".", ",")} €`;
+  updateAmountPointer();
+  updatePaymentLink();
+});
+
+joinForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (signupStep === 1) {
+    const values = new FormData(joinForm);
+    const firstName = String(values.get("firstName") || "").trim();
+    const lastName = String(values.get("lastName") || "").trim();
+    const phone = String(values.get("phone") || "").trim();
+
+    if (!firstName || !lastName || !phone) {
+      formStatus.textContent = "Bitte Vorname, Nachname und Telefonnummer eingeben.";
+      return;
+    }
+
+    showSignupStep(2);
+    return;
+  }
+
+  if (signupStep === 2) {
+    const selectedSlot = document.querySelector('input[name="slot"]:checked')?.value;
+    if (selectedSlot === "19:30") {
+      window.open(paymentUrl, "_blank", "noopener,noreferrer");
+    }
+    showSignupStep(3);
+    return;
+  }
+
+  const values = new FormData(joinForm);
+  const registration = {
+    firstName: String(values.get("firstName") || "").trim(),
+    lastName: String(values.get("lastName") || "").trim(),
+    phone: String(values.get("phone") || "").trim(),
+    slot: String(values.get("slot") || ""),
+    amount: String(values.get("slot") || "") === "19:30" ? Number(values.get("amount")) : 0,
+    status: String(values.get("slot") || "") === "19:30" ? "pending" : "confirmed"
+  };
+
+  fetch("/api/registrations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(registration)
+  }).then(async (response) => {
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "Registrierung konnte nicht gespeichert werden.");
+    localStorage.setItem("participant", JSON.stringify({ ...registration, id: payload.id, status: payload.status }));
+  }).catch((error) => {
+    formStatus.textContent = error.message;
+  }).finally(() => {
+    joinDialog.close();
+    joinButton.textContent = "bin dabei!";
+    joinButton.setAttribute("aria-label", "Teilnahme angemeldet");
+  });
+});
+
+
+const participant = JSON.parse(localStorage.getItem("participant") || "null");
+if (participant?.firstName && participant?.lastName) {
+  joinButton.textContent = "bin dabei!";
+  joinButton.setAttribute("aria-label", "Teilnahme anmelden");
+}
+
+const crtSnowCanvases = [
+  document.querySelector("#crt-snow"),
+  document.querySelector("#rifle-crt-snow")
+].filter(Boolean);
+const crtSnowContexts = crtSnowCanvases.map((canvas) => canvas.getContext("2d")).filter(Boolean);
+
+if (crtSnowContexts.length) {
+  const resizeSnow = () => {
+    crtSnowCanvases.forEach((canvas) => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+  };
+  resizeSnow();
+
+  function snow(ctx) {
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+    const d = ctx.createImageData(w, h);
+    const b = new Uint32Array(d.data.buffer);
+    const len = b.length;
+
+    for (let i = 0; i < len; i++) {
+      b[i] = ((255 * Math.random()) | 0) << 24;
+    }
+
+    ctx.putImageData(d, 0, 0);
+  }
+
+  function animateSnow() {
+    crtSnowContexts.forEach(snow);
+    window.requestAnimationFrame(animateSnow);
+  }
+
+  window.addEventListener("resize", resizeSnow, { passive: true });
+  animateSnow();
+}
+
+const crtCanvas = document.querySelector("#crt-canvas");
+const crtImage = new Image();
+crtImage.src = "wild-logo.png";
+
+crtImage.onload = () => {
+  const gl = crtCanvas.getContext("webgl", {
+    alpha: true,
+    antialias: false,
+    premultipliedAlpha: false
+  });
+  if (!gl) return;
+
+  const vertexShader = `
+    attribute vec2 a_position;
+    varying vec2 v_uv;
+    void main() {
+      v_uv = a_position * 0.5 + 0.5;
+      gl_Position = vec4(a_position, 0.0, 1.0);
+    }
+  `;
+
+  const fragmentShader = `
+    precision highp float;
+    varying vec2 v_uv;
+    uniform sampler2D u_texture;
+    uniform vec2 u_resolution;
+    uniform vec2 u_imageResolution;
+    uniform float u_time;
+
+    float hash(float x) {
+      return fract(sin(x * 127.1) * 43758.5453);
+    }
+
+    vec4 sampleGlyph(vec2 uv) {
+      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0);
+      return texture2D(u_texture, uv);
+    }
+
+    void main() {
+      float screenAspect = u_resolution.x / u_resolution.y;
+      float imageAspect = u_imageResolution.x / u_imageResolution.y;
+      vec2 uv = v_uv;
+
+      if (screenAspect > imageAspect) {
+        float fit = imageAspect / screenAspect;
+        uv.x = (uv.x - 0.5) / fit + 0.5;
+      } else {
+        float fit = screenAspect / imageAspect;
+        uv.y = (uv.y - 0.5) / fit + 0.5;
+      }
+
+      vec2 p = uv * 2.0 - 1.0;
+      float r2 = dot(p, p);
+      p *= 1.0 + 0.018 * r2 + 0.004 * r2 * r2;
+      uv = p * 0.5 + 0.5;
+      uv.y += 0.00045 * sin(u_time * 9.0) + 0.00018 * sin(u_time * 31.0);
+
+      float noiseFrame = floor(u_time * 240.0);
+      float noisePixel = hash(
+        noiseFrame * 19.31 +
+        floor(gl_FragCoord.x * 0.8) * 5.17 +
+        floor(gl_FragCoord.y * 0.8) * 3.71
+      );
+      float fineNoise = hash(
+        noiseFrame * 7.13 +
+        floor(gl_FragCoord.x) * 0.91 +
+        floor(gl_FragCoord.y) * 1.37
+      );
+
+      float glitchLine = floor(gl_FragCoord.y / 9.0);
+      float glitchFrame = floor(u_time * 18.0);
+      float glitchPick = step(
+        0.76,
+        hash(glitchLine * 3.17 + glitchFrame * 9.31)
+      );
+      float horizontalJitter =
+        (hash(glitchLine + glitchFrame * 2.7) - 0.5) *
+        0.065 * glitchPick;
+      uv.x += horizontalJitter;
+
+      float sweepPhase = fract(u_time * 3.1 + 0.055 * sin(u_time * 3.1));
+      float sweepY = sweepPhase;
+      float distanceToSweep = abs(uv.y - sweepY);
+      distanceToSweep = min(distanceToSweep, 1.0 - distanceToSweep);
+      float sweep = exp(-distanceToSweep * distanceToSweep * 180000.0);
+      float sweep2 = exp(-pow(abs(uv.y - fract(sweepY + 0.075)) * 210.0, 2.0));
+      float sweepPulse = 0.5 + 0.5 * sin(u_time * 23.0 + sin(u_time * 4.1) * 2.0);
+
+      float ca = 0.00068;
+      vec4 sr = sampleGlyph(uv + vec2(ca, 0.0));
+      vec4 sg = sampleGlyph(uv);
+      vec4 sb = sampleGlyph(uv - vec2(ca, 0.0));
+      vec3 col = vec3(sr.r * sr.a, sg.g * sg.a, sb.b * sb.a);
+
+      vec4 blurH = sampleGlyph(uv + vec2(1.8 * ca, 0.0));
+      vec4 blurV = sampleGlyph(uv + vec2(0.0, ca * 0.55));
+      col = mix(col, mix(blurH.rgb * blurH.a, blurV.rgb * blurV.a, 0.5), 0.10);
+
+      vec2 px = 1.0 / u_imageResolution;
+      float nearGlow = 0.0;
+      nearGlow += sampleGlyph(uv + vec2(px.x * 2.0, 0.0)).a;
+      nearGlow += sampleGlyph(uv - vec2(px.x * 2.0, 0.0)).a;
+      nearGlow += sampleGlyph(uv + vec2(0.0, px.y * 2.0)).a;
+      nearGlow += sampleGlyph(uv - vec2(0.0, px.y * 2.0)).a;
+      nearGlow *= 0.25;
+
+      float farGlow = 0.0;
+      farGlow += sampleGlyph(uv + vec2(px.x * 6.0, 0.0)).a;
+      farGlow += sampleGlyph(uv - vec2(px.x * 6.0, 0.0)).a;
+      farGlow += sampleGlyph(uv + vec2(0.0, px.y * 6.0)).a;
+      farGlow += sampleGlyph(uv - vec2(0.0, px.y * 6.0)).a;
+      farGlow *= 0.25;
+
+      float outerGlow = 0.0;
+      outerGlow += sampleGlyph(uv + vec2(px.x * 11.0, 0.0)).a;
+      outerGlow += sampleGlyph(uv - vec2(px.x * 11.0, 0.0)).a;
+      outerGlow += sampleGlyph(uv + vec2(0.0, px.y * 11.0)).a;
+      outerGlow += sampleGlyph(uv - vec2(0.0, px.y * 11.0)).a;
+      outerGlow *= 0.25;
+
+      col += vec3(0.94, 0.97, 1.0) * (nearGlow * 0.72 + farGlow * 0.82);
+      col += vec3(0.22, 0.62, 1.0) * (nearGlow * 0.20 + outerGlow * 0.30);
+      col += vec3(1.0, 0.20, 0.62) * (farGlow * 0.22 + outerGlow * 0.22);
+
+      float tick120 = floor(u_time * 120.0);
+      float tick37 = floor(u_time * 37.0);
+      float tick9 = floor(u_time * 9.0);
+      float tick5 = floor(u_time * 5.0);
+      float tick180 = floor(u_time * 180.0);
+      float micro = (hash(tick180 + 3.1) - 0.5) * 0.10;
+      float mid = (hash(tick37 + 19.7) - 0.5) * 0.045;
+      float slow = (hash(tick9 + 41.3) - 0.5) * 0.025;
+      float beamFlutter =
+        sin(u_time * 191.0 + sin(u_time * 13.0) * 2.1) * 0.018 +
+        sin(u_time * 277.0 + 1.7) * 0.012 +
+        sin(u_time * 331.0 + sin(u_time * 19.0)) * 0.008;
+
+      float horizontalBandSeed = floor(u_time * 11.0);
+      float horizontalBandPick = hash(horizontalBandSeed + 7.4);
+      float horizontalBandPhase = fract(u_time * 11.0);
+      float horizontalBandY = hash(horizontalBandSeed + 5.2);
+      float horizontalBand =
+        exp(-pow((uv.y - horizontalBandY) * 230.0, 2.0)) *
+        step(0.58, horizontalBandPick) *
+        (1.0 - smoothstep(0.01, 0.14, horizontalBandPhase));
+
+      float verticalBandSeed = floor(u_time * 7.5);
+      float verticalBandPick = hash(verticalBandSeed + 17.1);
+      float verticalBandX = hash(verticalBandSeed + 13.8);
+      float verticalBandPhase = fract(u_time * 7.5);
+      float verticalBand =
+        exp(-pow((uv.x - verticalBandX) * 260.0, 2.0)) *
+        step(0.72, verticalBandPick) *
+        (1.0 - smoothstep(0.01, 0.12, verticalBandPhase));
+
+      uv.x += horizontalBand * sin(u_time * 43.0) * 0.008;
+      uv.y += verticalBand * sin(u_time * 29.0) * 0.004;
+      col *= 1.0 - horizontalBand * 0.16 - verticalBand * 0.10;
+
+      float burstASeed = floor(u_time * 9.0);
+      float burstAPick = hash(burstASeed + 73.2);
+      float burstAPhase = fract(u_time * 9.0);
+      float burstA = (1.0 - smoothstep(0.008, 0.09, burstAPhase)) * step(0.86, burstAPick);
+
+      float burstBSeed = floor(u_time * 5.1);
+      float burstBPick = hash(burstBSeed + 29.4);
+      float burstBPhase = fract(u_time * 5.1);
+      float burstB = (1.0 - smoothstep(0.012, 0.15, burstBPhase)) * step(0.91, burstBPick);
+      float dropout = 1.0 - 0.14 * burstA - 0.10 * burstB;
+
+      float syncSeed = floor(u_time * 6.5);
+      float syncEvent = step(0.82, hash(syncSeed + 11.8));
+      float syncBandY = 0.18 + 0.64 * fract(syncSeed * 0.371);
+      float syncBand = exp(-pow((uv.y - syncBandY) * 360.0, 2.0));
+      float tearingBand = exp(-pow((uv.y - fract(u_time * 1.15 + 0.21)) * 180.0, 2.0));
+      float syncMod = 1.0 - syncEvent * syncBand * 0.25 - tearingBand * 0.08;
+      uv.x += syncEvent * syncBand * sin(u_time * 83.0) * 0.012;
+
+      float jumpPick = hash(tick5 + 91.1);
+      float jumpPhase = fract(u_time * 5.0);
+      float jump = 1.0 - jumpPick * 0.15 * (1.0 - smoothstep(0.0, 0.12, jumpPhase));
+
+      float flicker = 1.0 + micro + mid + slow + beamFlutter;
+      flicker *= dropout * syncMod * jump;
+
+      float sweepMod = 1.0 + sweep * (0.32 * sweepPulse) - sweep2 * 0.08;
+      col *= flicker * sweepMod;
+
+      float trackingLine = step(
+        0.995,
+        hash(floor(gl_FragCoord.y / 10.0) + floor(u_time * 9.0) * 1.73)
+      );
+      float streak = hash(
+        floor(gl_FragCoord.y / 4.0) * 5.4 + floor(u_time * 22.0)
+      );
+      float rgbStreak = trackingLine * smoothstep(0.28, 0.92, streak) * 0.55;
+      col += vec3(
+        rgbStreak * (1.4 + noisePixel * 0.9),
+        rgbStreak * (noisePixel * 0.12),
+        rgbStreak * (0.7 + fineNoise * 1.1)
+      );
+
+      float vignette = 1.0 - 0.12 * smoothstep(0.55, 1.65, r2);
+      col *= vignette;
+      float alpha = clamp(sr.a + nearGlow * 0.62 + farGlow * 0.38 + outerGlow * 0.18, 0.0, 1.0);
+
+      float dust = smoothstep(0.45, 0.92, noisePixel) * 0.10;
+      dust += (fineNoise - 0.5) * 0.035;
+      float scanGrain = sin(gl_FragCoord.y * 0.72 + u_time * 31.0) * 0.006;
+      float scanLine = sin(gl_FragCoord.y * 3.14159) * 0.012;
+      col += vec3(0.94, 0.98, 1.0) * max(dust + scanGrain - scanLine, 0.0) * alpha;
+
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), alpha);
+    }
+  `;
+
+  const compile = (type, source) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    return shader;
+  };
+
+  const program = gl.createProgram();
+  gl.attachShader(program, compile(gl.VERTEX_SHADER, vertexShader));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragmentShader));
+  gl.linkProgram(program);
+  gl.useProgram(program);
+
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+    gl.STATIC_DRAW
+  );
+
+  const position = gl.getAttribLocation(program, "a_position");
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  const timeLocation = gl.getUniformLocation(program, "u_time");
+  const resolutionLocation = gl.getUniformLocation(program, "u_resolution");
+  const imageResolutionLocation = gl.getUniformLocation(program, "u_imageResolution");
+
+  const setup = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    crtCanvas.width = Math.floor(crtCanvas.clientWidth * dpr);
+    crtCanvas.height = Math.floor(crtCanvas.clientHeight * dpr);
+    gl.viewport(0, 0, crtCanvas.width, crtCanvas.height);
+    gl.uniform2f(resolutionLocation, crtCanvas.width, crtCanvas.height);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, crtImage);
+    gl.uniform1i(gl.getUniformLocation(program, "u_texture"), 0);
+    gl.uniform2f(imageResolutionLocation, crtImage.naturalWidth, crtImage.naturalHeight);
+  };
+
+  const render = (now) => {
+    gl.uniform1f(timeLocation, now * 0.001);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    window.requestAnimationFrame(render);
+  };
+
+  setup();
+  window.addEventListener("resize", setup, { passive: true });
+  window.requestAnimationFrame(render);
+};
+
+async function mountLiquidMask(parentId, svgPath) {
+  const parent = document.querySelector(parentId);
+  if (!parent) return;
+
+  const processed = await toProcessedLiquidMetal(svgPath);
+  const maskUrl = URL.createObjectURL(processed.pngBlob);
+  const image = new Image();
+
+  image.onload = () => {
+    const mount = new ShaderMount(
+      parent,
+      liquidMetalFragmentShader,
+      {
+        u_worldWidth: 1200,
+        u_worldHeight: 700,
+        u_fit: 1,
+        u_scale: 0.92,
+        u_rotation: 0,
+        u_offsetX: 0,
+        u_offsetY: 0,
+        u_originX: 0.5,
+        u_originY: 0.5,
+        u_colorBack: [0, 0, 0, 1],
+        u_colorTint: [97 / 255, 97 / 255, 97 / 255, 1],
+        u_image: image,
+        u_repetition: 1.5,
+        u_shiftRed: 0.21,
+        u_shiftBlue: 0,
+        u_contour: 1,
+        u_softness: 0.45,
+        u_distortion: 0,
+        u_angle: -188,
+        u_shape: 3,
+        u_isImage: true
+      },
+      { alpha: true, antialias: false, premultipliedAlpha: false },
+      0,
+      0,
+      2,
+      8294400,
+      []
+    );
+    liquidMounts.push(mount);
+    updateRifleScene();
+  };
+  image.src = maskUrl;
+}
+
+mountLiquidMask("#liquid-2026", "liquid-2026.svg");
+mountLiquidMask("#liquid-six", "liquid-six.svg");
+mountLiquidMask("#liquid-2027", "liquid-2027.svg");
+
