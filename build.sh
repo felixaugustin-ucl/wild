@@ -14,4 +14,6 @@ find . -mindepth 1 -maxdepth 1 \
   ! -name server.rb \
   ! -name Gemfile \
   ! -name Gemfile.lock \
+  ! -name functions \
+  ! -name schema.sql \
   -exec cp -R {} dist/ \;
