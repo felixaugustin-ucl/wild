@@ -301,15 +301,11 @@ const updateScrollState = () => {
     const faqProgress = Math.max(0, Math.min(1, -rect.top / distance));
     const faqEntered = rect.top <= window.innerHeight + 1;
     document.body.classList.toggle("is-faq-active", faqEntered);
-    if (faqEntered) {
-      document.body.classList.add("is-faq-active");
-      document.querySelector("#year-header")?.style.setProperty("opacity", "0");
-      document.querySelector("#year-header")?.style.setProperty("visibility", "hidden");
-      const mounted2027 = document.querySelector("#liquid-2027")?.paperShaderMount;
-      if (mounted2027) mounted2027.setSpeed(0);
-    }
     const titleReveal = faqEntered ? 1 : 0;
-    if (faqTitle) faqTitle.style.opacity = String(titleReveal);
+    const endingProgress = faqProgress >= 0.999
+      ? 1
+      : THREE.MathUtils.smoothstep(faqProgress, 0.82, 1);
+    if (faqTitle) faqTitle.style.opacity = String(titleReveal * (1 - endingProgress));
     faqItems.forEach((item, index) => {
       const start = index / faqItems.length;
       const end = (index + 1) / faqItems.length;
@@ -321,12 +317,11 @@ const updateScrollState = () => {
       item.style.opacity = String(fadeIn * (1 - fadeOut));
       item.style.transform = `translate(-50%, -50%) translateY(${(1 - fadeIn) * 28 - fadeOut * 28}px)`;
     });
-    const endingProgress = faqProgress >= 0.999
-      ? 1
-      : THREE.MathUtils.smoothstep(faqProgress, 0.82, 1);
     const joinButton = document.querySelector("#join-button");
     if (joinButton) {
-      joinButton.style.opacity = document.body.classList.contains("is-cta-revealed") ? "1" : "0";
+      joinButton.style.opacity = endingProgress > 0
+        ? String(endingProgress)
+        : document.body.classList.contains("is-cta-revealed") ? "1" : "0";
       joinButton.style.pointerEvents = "auto";
       joinButton.style.left = "50%";
       if (endingProgress < 0.001) {

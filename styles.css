@@ -268,9 +268,9 @@ body.has-scrolled .logo-hero {
 }
 
 body.is-faq-active .year-header {
-  opacity: 0 !important;
+  opacity: 1 !important;
   pointer-events: none;
-  visibility: hidden;
+  visibility: visible;
 }
 
 .faq-list {
