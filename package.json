@@ -2,6 +2,7 @@
   "name": "wild-signup",
   "private": true,
   "scripts": {
-    "build": "bash build.sh"
+    "build": "bash build.sh",
+    "deploy": "npx wrangler pages deploy dist"
   }
 }
