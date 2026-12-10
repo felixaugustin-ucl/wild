@@ -328,16 +328,17 @@ const updateScrollState = () => {
         joinButton.style.top = "auto";
         joinButton.style.bottom = "32px";
         joinButton.style.transform = "translateX(-50%)";
-        joinButton.style.width = "145px";
-        joinButton.style.height = "44px";
-        joinButton.style.fontSize = "26px";
+        joinButton.style.removeProperty("width");
+        joinButton.style.removeProperty("height");
+        joinButton.style.removeProperty("font-size");
       } else {
         joinButton.style.bottom = "auto";
-        joinButton.style.top = "50%";
+        const centerOffset = endingProgress * 50;
+        joinButton.style.top = `${100 - centerOffset}%`;
         joinButton.style.transform = "translate(-50%, -50%)";
-        joinButton.style.width = `${145 + endingProgress * 55}px`;
-        joinButton.style.height = `${44 + endingProgress * 16}px`;
-        joinButton.style.fontSize = `${26 + endingProgress * 6}px`;
+        joinButton.style.removeProperty("width");
+        joinButton.style.removeProperty("height");
+        joinButton.style.removeProperty("font-size");
       }
     }
   }

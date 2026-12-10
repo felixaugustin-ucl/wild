@@ -258,10 +258,10 @@ body.has-scrolled .logo-hero {
   width: 100%;
   margin: 0;
   text-align: center;
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  font-size: clamp(24px, 3vw, 42px);
+  font-family: "UnifrakturCook", "Breitkopf Fraktur", "Old English Text MT", serif;
+  font-size: clamp(54px, 7vw, 96px);
   line-height: 1;
-  letter-spacing: 0;
+  letter-spacing: -0.02em;
   font-weight: 700;
   transform: translateX(-50%);
   pointer-events: none;
@@ -300,8 +300,8 @@ body.is-faq-active .year-header {
 
 .faq-item h2 {
   margin: 0;
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  font-size: clamp(22px, 2.2vw, 32px);
+  font-family: "UnifrakturCook", "Breitkopf Fraktur", "Old English Text MT", serif;
+  font-size: clamp(24px, 2.6vw, 36px);
   font-weight: 700;
   line-height: 1.15;
 }
