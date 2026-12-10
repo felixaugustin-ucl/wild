@@ -327,11 +327,17 @@ const updateScrollState = () => {
       if (endingProgress < 0.001) {
         joinButton.style.top = "auto";
         joinButton.style.bottom = "32px";
-        joinButton.style.transform = "translateX(-50%) scale(1)";
+        joinButton.style.transform = "translateX(-50%)";
+        joinButton.style.width = "145px";
+        joinButton.style.height = "44px";
+        joinButton.style.fontSize = "26px";
       } else {
         joinButton.style.bottom = "auto";
         joinButton.style.top = "50%";
-        joinButton.style.transform = `translate(-50%, -50%) scale(${1 + endingProgress * 2.2})`;
+        joinButton.style.transform = "translate(-50%, -50%)";
+        joinButton.style.width = `${145 + endingProgress * 55}px`;
+        joinButton.style.height = `${44 + endingProgress * 16}px`;
+        joinButton.style.fontSize = `${26 + endingProgress * 6}px`;
       }
     }
   }
