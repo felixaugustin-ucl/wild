@@ -299,8 +299,16 @@ const updateScrollState = () => {
     const rect = faqSection.getBoundingClientRect();
     const distance = Math.max(1, faqSection.offsetHeight - window.innerHeight);
     const faqProgress = Math.max(0, Math.min(1, -rect.top / distance));
-    document.body.classList.toggle("is-faq-active", rect.top <= 0);
-    const titleReveal = rect.top <= 0 ? 1 : 0;
+    const faqEntered = rect.top < window.innerHeight;
+    document.body.classList.toggle("is-faq-active", faqEntered);
+    if (faqEntered) {
+      document.body.classList.add("is-faq-active");
+      document.querySelector("#year-header")?.style.setProperty("opacity", "0");
+      document.querySelector("#year-header")?.style.setProperty("visibility", "hidden");
+      const mounted2027 = document.querySelector("#liquid-2027")?.paperShaderMount;
+      if (mounted2027) mounted2027.setSpeed(0);
+    }
+    const titleReveal = faqEntered ? 1 : 0;
     if (faqTitle) faqTitle.style.opacity = String(titleReveal);
     faqItems.forEach((item, index) => {
       const start = index / faqItems.length;
