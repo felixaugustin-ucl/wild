@@ -317,7 +317,9 @@ const updateScrollState = () => {
     if (joinButton) {
       joinButton.style.opacity = String(endingProgress);
       joinButton.style.pointerEvents = endingProgress > 0.05 ? "auto" : "none";
-      joinButton.style.transform = `translateX(-50%) scale(${1 + endingProgress * 0.38})`;
+      joinButton.style.left = "50%";
+      joinButton.style.bottom = `${32 - endingProgress * (32 - 50)}px`;
+      joinButton.style.transform = `translate(-50%, ${endingProgress * -50}%) scale(${1 + endingProgress * 2.2})`;
     }
   }
 };
