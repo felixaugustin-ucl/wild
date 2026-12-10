@@ -211,26 +211,6 @@ if (rifleCanvas && rifleSection) {
     rifleLoaded = true;
     resizeRifle();
     updateRifleScene();
-    const faqSection = document.querySelector(".faq-section");
-    const faqItems = [...document.querySelectorAll(".faq-item")];
-    const faqTitle = document.querySelector(".faq-title");
-    if (faqSection && faqItems.length) {
-      const rect = faqSection.getBoundingClientRect();
-      const distance = Math.max(1, faqSection.offsetHeight - window.innerHeight);
-      const faqProgress = Math.max(0, Math.min(1, -rect.top / distance));
-      const titleReveal = THREE.MathUtils.smoothstep(faqProgress, 0, 0.12);
-      if (faqTitle) faqTitle.style.opacity = String(titleReveal);
-      faqItems.forEach((item, index) => {
-        const start = index / faqItems.length;
-        const end = (index + 1) / faqItems.length;
-        const itemProgress = Math.max(0, Math.min(1, (faqProgress - start) / (end - start)));
-        const fadeIn = THREE.MathUtils.smoothstep(itemProgress, 0, 0.22);
-        const fadeOut = THREE.MathUtils.smoothstep(itemProgress, 0.78, 1);
-        const opacity = fadeIn * (1 - fadeOut);
-        item.style.opacity = String(opacity);
-        item.style.transform = `translate(-50%, -50%) translateY(${(1 - fadeIn) * 28 - fadeOut * 28}px)`;
-      });
-    }
   }).catch((error) => {
     console.error("Could not load rifle model", error);
   });
@@ -319,7 +299,7 @@ const updateScrollState = () => {
     const rect = faqSection.getBoundingClientRect();
     const distance = Math.max(1, faqSection.offsetHeight - window.innerHeight);
     const faqProgress = Math.max(0, Math.min(1, -rect.top / distance));
-    const titleReveal = THREE.MathUtils.smoothstep(faqProgress, 0, 0.12);
+    const titleReveal = THREE.MathUtils.smoothstep(faqProgress, 0, 0.06);
     if (faqTitle) faqTitle.style.opacity = String(titleReveal);
     faqItems.forEach((item, index) => {
       const start = index / faqItems.length;
@@ -330,6 +310,15 @@ const updateScrollState = () => {
       item.style.opacity = String(fadeIn * (1 - fadeOut));
       item.style.transform = `translate(-50%, -50%) translateY(${(1 - fadeIn) * 28 - fadeOut * 28}px)`;
     });
+    const endingProgress = faqProgress >= 0.999
+      ? 1
+      : THREE.MathUtils.smoothstep(faqProgress, 0.82, 1);
+    const joinButton = document.querySelector("#join-button");
+    if (joinButton) {
+      joinButton.style.opacity = String(endingProgress);
+      joinButton.style.pointerEvents = endingProgress > 0.05 ? "auto" : "none";
+      joinButton.style.transform = `translateX(-50%) scale(${1 + endingProgress * 0.38})`;
+    }
   }
 };
 
