@@ -586,7 +586,7 @@ joinForm.addEventListener("submit", (event) => {
   }).finally(() => {
     joinDialog.close();
     resetSignupForm();
-    joinButton.textContent = "bin dabei!";
+    joinButton.textContent = "wild";
     joinButton.setAttribute("aria-label", "Teilnahme angemeldet");
   });
 });
@@ -594,7 +594,7 @@ joinForm.addEventListener("submit", (event) => {
 
 const participant = JSON.parse(localStorage.getItem("participant") || "null");
 if (participant?.firstName && participant?.lastName) {
-  joinButton.textContent = "bin dabei!";
+  joinButton.textContent = "wild";
   joinButton.setAttribute("aria-label", "Teilnahme anmelden");
 }
 
