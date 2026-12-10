@@ -384,12 +384,17 @@ joinButton.addEventListener("click", () => {
 
 closeDialog.addEventListener("click", () => {
   joinDialog.close();
-  showSignupStep(1);
+  resetSignupForm();
 });
 
 joinDialog.addEventListener("click", (event) => {
-  if (event.target === joinDialog) joinDialog.close();
+  if (event.target === joinDialog) {
+    joinDialog.close();
+    resetSignupForm();
+  }
 });
+
+joinDialog.addEventListener("close", resetSignupForm);
 
 let signupStep = 1;
 const signupSteps = [...document.querySelectorAll(".signup-step")];
@@ -431,6 +436,27 @@ function showSignupStep(step) {
   } else {
     signupNext.textContent = "Weiter";
   }
+}
+
+function resetSignupForm() {
+  joinForm.reset();
+  signupStep = 1;
+  joinDialog.classList.remove("show-slot-description");
+  signupSteps.forEach((panel) => {
+    panel.classList.toggle("active", Number(panel.dataset.step) === 1);
+  });
+  stepDots.forEach((dot, index) => dot.classList.toggle("active", index === 0));
+  stepProgress.setAttribute("aria-label", "Schritt 1 von 3");
+  formStatus.textContent = "";
+  signupNext.textContent = "Weiter";
+  confirmationPending.hidden = true;
+  confirmationConfirmed.hidden = true;
+  if (amountPointer) {
+    amountPointer.hidden = true;
+    amountPointer.style.left = "50%";
+  }
+  if (amountInput) amountInput.value = "15";
+  updateSlot();
 }
 
 function updateSlot() {
@@ -556,6 +582,7 @@ joinForm.addEventListener("submit", (event) => {
     formStatus.textContent = error.message;
   }).finally(() => {
     joinDialog.close();
+    resetSignupForm();
     joinButton.textContent = "bin dabei!";
     joinButton.setAttribute("aria-label", "Teilnahme angemeldet");
   });
