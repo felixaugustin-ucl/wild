@@ -9,6 +9,16 @@ ruby server.rb
 
 Open `http://127.0.0.1:8000`.
 
+## Cloudflare Pages build
+
+Set the Cloudflare Pages build command to:
+
+```sh
+npm run build
+```
+
+Set the build output directory to `dist`. No Node dependencies or Ruby gems are required.
+
 ## Registrations
 
 Signup records are stored in `registrations.csv`. Copy `.env.example` to `.env`,

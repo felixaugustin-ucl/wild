@@ -1,0 +1,7 @@
+{
+  "name": "wild-signup",
+  "private": true,
+  "scripts": {
+    "build": "bash build.sh"
+  }
+}
