@@ -1,3 +1,8 @@
 name = "wild"
 compatibility_date = "2026-12-08"
 pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wild"
+database_id = "6a12a081-d58b-4d09-9f40-95b9e7584702"
