@@ -386,7 +386,7 @@ const signupNext = document.querySelector("#signup-next");
 let paymentUrl = "https://revolut.me/felix_augustin";
 
 const slotDescriptions = {
-  "21:30": "Ab 21:30 Uhr geht’s los. Bring einfach deine eigenen Getränke mit."
+  "21:30": "Ab 21:30 Uhr geht’s los."
 };
 
 function showSignupStep(step) {
