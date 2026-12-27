@@ -386,8 +386,7 @@ const signupNext = document.querySelector("#signup-next");
 let paymentUrl = "https://revolut.me/felix_augustin";
 
 const slotDescriptions = {
-  "19:30": "Für Essen und Drinks ist gesorgt: selbstgemachte Loaded Potatoes, Tacos und Jerk Chicken vom Holzkohlegrill. Dazu gibt's Bier, Wein ohne Ende und Champagner. Sag uns einfach im Notizfeld deiner Zahlung Bescheid, wenn du vegetarisch isst oder noch Wünsche hast. Falls du bis zum 21. absagen musst, bekommst du den vollen Betrag zurück.",
-  "21:30": "Du kannst nach dem Essen kommen und deine eigenen Getränke mitbringen."
+  "21:30": "Ab 21:30 Uhr geht’s los. Bring einfach deine eigenen Getränke mit."
 };
 
 function showSignupStep(step) {
