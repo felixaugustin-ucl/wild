@@ -323,34 +323,6 @@ const updateScrollState = () => {
       item.style.opacity = String(fadeIn * (1 - fadeOut));
       item.style.transform = `translate(-50%, -50%) translateY(${(1 - fadeIn) * 48 - fadeOut * 48}px)`;
     });
-    const ctaReveal = faqProgress >= 0.995
-      ? THREE.MathUtils.smoothstep(faqProgress, 0.995, 1)
-      : 0;
-    const joinButton = document.querySelector("#join-button");
-    if (joinButton) {
-      joinButton.style.opacity = String(ctaReveal);
-      joinButton.style.pointerEvents = ctaReveal >= 0.999 ? "auto" : "none";
-      if (ctaReveal < 0.999) {
-        joinButton.style.top = "auto";
-        joinButton.style.bottom = "32px";
-        joinButton.style.left = "auto";
-        joinButton.style.right = "32px";
-        joinButton.style.transform = "none";
-        joinButton.style.removeProperty("width");
-        joinButton.style.removeProperty("height");
-        joinButton.style.removeProperty("font-size");
-      } else {
-        joinButton.style.bottom = "auto";
-        const centerOffset = ctaReveal * 50;
-        joinButton.style.top = `${100 - centerOffset}%`;
-        joinButton.style.left = "50%";
-        joinButton.style.right = "auto";
-        joinButton.style.transform = "translate(-50%, -50%)";
-        joinButton.style.removeProperty("width");
-        joinButton.style.removeProperty("height");
-        joinButton.style.removeProperty("font-size");
-      }
-    }
   }
 };
 

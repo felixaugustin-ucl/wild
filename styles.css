@@ -141,8 +141,8 @@ body.has-scrolled .header-logo {
 }
 
 body.has-scrolled .scroll-nudge {
-  opacity: 0;
-  pointer-events: none;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .scroll-nudge:focus-visible {
@@ -611,16 +611,6 @@ body.is-hero-glitch-quiet .year-header::after {
   opacity: 0;
   pointer-events: none;
   transition: transform 180ms ease, background 180ms ease, color 180ms ease, opacity 220ms ease;
-}
-
-body.has-scrolled .join-button {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-body.is-cta-revealed .join-button {
-  opacity: 1;
-  pointer-events: auto;
 }
 
 .join-button:hover {
