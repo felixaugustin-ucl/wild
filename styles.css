@@ -722,6 +722,20 @@ body.is-cta-revealed .join-button {
   color: var(--dialog);
 }
 
+.slot-option-closed,
+.slot-option-closed span {
+  cursor: not-allowed;
+}
+
+.slot-option-closed span {
+  opacity: 0.45;
+}
+
+.slot-option-closed:hover span {
+  background: transparent;
+  color: var(--dialog-text);
+}
+
 .subtotal {
   display: flex;
   align-items: baseline;

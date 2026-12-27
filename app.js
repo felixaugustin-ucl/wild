@@ -548,6 +548,9 @@ async function saveRegistration() {
     amount: String(values.get("slot") || "") === "19:30" ? Number(values.get("amount")) : 0,
     status: "pending"
   };
+  if (registration.slot !== "21:30") {
+    throw new Error("Der 19:30-Slot ist geschlossen.");
+  }
 
   const response = await fetch("/api/registrations", {
     method: "POST",
@@ -583,6 +586,10 @@ joinForm.addEventListener("submit", async (event) => {
 
   if (signupStep === 2) {
     const selectedSlot = document.querySelector('input[name="slot"]:checked')?.value;
+    if (selectedSlot !== "21:30") {
+      formStatus.textContent = "Der 19:30-Slot ist geschlossen.";
+      return;
+    }
     signupNext.disabled = true;
     try {
       await saveRegistration();
