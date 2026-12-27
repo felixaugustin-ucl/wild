@@ -665,7 +665,7 @@ body.is-hero-glitch-quiet .year-header::after {
 
 .slot-picker {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 10px;
   margin: 0;
   padding: 0;

@@ -40,12 +40,12 @@ export async function onRequestPost(context) {
   const lastName = String(body.lastName || "").trim();
   const phone = normalizePhone(body.phone);
   const slot = String(body.slot || "");
-  const amount = slot === "19:30" ? Number(body.amount) : 0;
+  const amount = slot === "21:30" ? Number(body.amount) : 0;
 
-  if (!firstName || !lastName || !phone || !["19:30", "21:30"].includes(slot)) {
+  if (!firstName || !lastName || !phone || slot !== "21:30") {
     return json({ ok: false, error: "Invalid registration" }, 422);
   }
-  if (slot === "19:30" && (!Number.isInteger(amount) || amount < 10 || amount > 30)) {
+  if (!Number.isInteger(amount) || amount < 10 || amount > 30) {
     return json({ ok: false, error: "Amount must be between 10 and 30" }, 422);
   }
 

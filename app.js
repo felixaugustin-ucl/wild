@@ -433,7 +433,7 @@ function resetSignupForm() {
 
 function updateSlot() {
   const selectedSlot = document.querySelector('input[name="slot"]:checked')?.value;
-  const isPaidSlot = selectedSlot === "19:30";
+  const isPaidSlot = selectedSlot === "21:30";
   if (slotDescription) slotDescription.textContent = slotDescriptions[selectedSlot] || "";
   subtotal.textContent = isPaidSlot ? "20,00 €" : "0,00 €";
   paymentAmount.hidden = !isPaidSlot;
@@ -517,7 +517,7 @@ async function saveRegistration() {
     lastName: String(values.get("lastName") || "").trim(),
     phone: String(values.get("phone") || "").trim(),
     slot: String(values.get("slot") || ""),
-    amount: String(values.get("slot") || "") === "19:30" ? Number(values.get("amount")) : 0,
+    amount: String(values.get("slot") || "") === "21:30" ? Number(values.get("amount")) : 0,
     status: "pending"
   };
 
@@ -558,7 +558,7 @@ joinForm.addEventListener("submit", async (event) => {
     signupNext.disabled = true;
     try {
       await saveRegistration();
-      if (selectedSlot === "19:30") {
+      if (selectedSlot === "21:30") {
         window.open(paymentUrl, "_blank", "noopener,noreferrer");
       }
       showSignupStep(3);
