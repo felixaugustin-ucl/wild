@@ -440,6 +440,7 @@ function updateSlot() {
   if (amountInput) amountInput.disabled = !isPaidSlot;
   if (isPaidSlot && amountInput) {
     subtotal.textContent = `${Number(amountInput.value).toFixed(2).replace(".", ",")} €`;
+    requestAnimationFrame(updateAmountPointer);
   }
   updatePaymentLink();
 }
@@ -482,10 +483,12 @@ function updateAmountPointer() {
   ).join(", ")})`;
   amountInput.style.setProperty("--thumb-color", thumbColor);
   amountPointer.hidden = false;
-  const reactionIndex = Math.min(
-    paymentReactions.length - 1,
-    Math.floor(progress * paymentReactions.length)
-  );
+  const reactionIndex = amount < 17 ? 0
+    : amount < 24 ? 1
+      : amount < 31 ? 2
+        : amount < 38 ? 3
+          : amount < 45 ? 4
+            : 5;
   amountReaction.textContent = paymentReactions[reactionIndex];
   const sliderWidth = amountInput.getBoundingClientRect().width;
   const pointerWidth = amountPointer.getBoundingClientRect().width;
@@ -498,11 +501,14 @@ function updateAmountPointer() {
 }
 
 slotInputs.forEach((input) => input.addEventListener("change", updateSlot));
-amountInput.addEventListener("input", () => {
+function updateAmount() {
   subtotal.textContent = `${Number(amountInput.value).toFixed(2).replace(".", ",")} €`;
   updateAmountPointer();
   updatePaymentLink();
-});
+}
+
+amountInput.addEventListener("input", updateAmount);
+amountInput.addEventListener("change", updateAmount);
 
 let savedRegistrationId = null;
 
