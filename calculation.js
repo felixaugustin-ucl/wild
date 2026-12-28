@@ -21,14 +21,17 @@ const passwordHash = "bc105b6a1dfce9b5ad6a2e9b9f9dad98888a6f0e6bff7d64bee58eb3d5
 const constants = {
   confirmedGuests: 0,
   confirmedIncome: 0,
+  confirmedFoodGuests: 0,
   pendingGuests: 0,
   pendingIncome: 0,
+  pendingFoodGuests: 0,
   fixedExpenses: [
     { id: "torches", name: "Fackeln", amount: 22 },
     { id: "spirits", name: "Grey Goose + Kahlúa", amount: 70 },
     { id: "condiments", name: "Condiments: Bacon, Schnittlauch, Salsa & Rotkohl", amount: 20 }
   ],
-  variableCostPerGuest: 8.915,
+  variableFoodCostPerGuest: 3.195,
+  variableDrinkCostPerGuest: 5.72,
   bidWeights: []
 };
 let customFixedExpenses = loadCustomFixedExpenses();
@@ -246,22 +249,34 @@ function expectedAdditionalIncome(additionalGuests) {
   return additionalGuests * expectedBid;
 }
 
-function variableCostForGuests(guests) {
-  const foodCost = guests * 3.195;
-  const beerCost = guests * 3.15;
-  const wineCost = guests * 1.32;
-  const mixerCost = guests * 1.25;
-  return { total: guests * constants.variableCostPerGuest, foodCost, beerCost, wineCost, mixerCost };
+function variableCostForGuests(foodGuests, drinkGuests) {
+  const foodCost = foodGuests * constants.variableFoodCostPerGuest;
+  const beerCost = drinkGuests * 3.15;
+  const wineCost = drinkGuests * 1.32;
+  const mixerCost = drinkGuests * 1.25;
+  const drinkCost = beerCost + wineCost + mixerCost;
+  return { total: foodCost + drinkCost, foodCost, drinkCost, beerCost, wineCost, mixerCost };
 }
 
 function model(additionalGuests) {
   const includedPendingGuests = pendingToggle.checked ? constants.pendingGuests : 0;
+  const includedPendingFoodGuests = pendingToggle.checked ? constants.pendingFoodGuests : 0;
   const baseIncome = constants.confirmedIncome + (pendingToggle.checked ? constants.pendingIncome : 0);
   const guests = constants.confirmedGuests + includedPendingGuests + additionalGuests;
-  const variableCosts = variableCostForGuests(guests);
+  const foodGuests = constants.confirmedFoodGuests + includedPendingFoodGuests + additionalGuests;
+  const variableCosts = variableCostForGuests(foodGuests, guests);
   const costs = selectedFixedCosts() + variableCosts.total;
   const expectedIncome = baseIncome + expectedAdditionalIncome(additionalGuests);
-  return { guests, costs, expectedIncome, result: expectedIncome - costs, baseIncome, variableCosts };
+  return {
+    guests,
+    foodGuests,
+    drinkGuests: guests,
+    costs,
+    expectedIncome,
+    result: expectedIncome - costs,
+    baseIncome,
+    variableCosts
+  };
 }
 
 function outcomeDistribution(additionalGuests, calculation) {
@@ -382,24 +397,25 @@ function breakEvenGuests() {
   return null;
 }
 
-function renderShoppingList(guests) {
+function renderShoppingList(foodGuests, drinkGuests) {
   const items = [
-    { name: "Hähnchen", need: guests * .3, pack: 1, suffix: "Stück", unit: "Stück", packPrice: 7.5 },
-    { name: "Kartoffeln", need: guests * .25, pack: 2.5, suffix: "Säcke", unit: "kg", oneSuffix: "Sack", packLabel: "2,5-kg-Sack", packPrice: 3 },
-    { name: "Sour Cream", need: guests * .15, pack: 1, suffix: "Becher", unit: "Becher", packPrice: 1.5 },
-    { name: "Butter", need: guests * .015, pack: .25, suffix: "Packs", unit: "kg", oneSuffix: "Pack", packLabel: "250-g-Pack", packPrice: 2 },
-    { name: "Tacos", need: guests * 1.5, pack: 12, suffix: "Packs", unit: "Stück", oneSuffix: "Pack", packLabel: "12er-Pack", packPrice: 2.4 },
-    { name: "Bier", need: guests * .7 * 1.5, pack: 5, suffix: "Fässer", unit: "l", oneSuffix: "Fass", packLabel: "5-l-Fass", packPrice: 15 },
-    { name: "Wein", need: guests * .55 * .3, pack: .75, suffix: "Flaschen", unit: "l", oneSuffix: "Flasche", packLabel: "0,75-l-Flasche", packPrice: 6 },
-    { name: "Cola", need: guests * .75 / 3, pack: 1.5, minimumPacks: 6, suffix: "Flaschen", unit: "l", oneSuffix: "Flasche", packLabel: "1,5-l-Flasche · mindestens 6er-Pack", packPrice: 2.25 },
-    { name: "Tonic Water", need: guests * .75 / 3, pack: 1, suffix: "Flaschen", unit: "l", oneSuffix: "Flasche", packLabel: "1-l-Flasche", packPrice: 2 },
-    { name: "Sprite", need: guests * .75 / 3, pack: 1.5, suffix: "Flaschen", unit: "l", oneSuffix: "Flasche", packLabel: "1,5-l-Flasche", packPrice: 2.25 },
-    { name: "Condiments-Paket", need: guests ? 1 : 0, pack: 1, suffix: "Paket", unit: "Paket", oneSuffix: "Paket", packLabel: "Bacon, Schnittlauch, Salsa & Rotkohl", packPrice: 20 }
+    { name: "Hähnchen", need: foodGuests * .3, pack: 1, suffix: "Stück", unit: "Stück", packPrice: 7.5 },
+    { name: "Kartoffeln", need: foodGuests * .25, pack: 2.5, suffix: "Säcke", unit: "kg", oneSuffix: "Sack", packLabel: "2,5-kg-Sack", packPrice: 3 },
+    { name: "Sour Cream", need: foodGuests * .15, pack: 1, suffix: "Becher", unit: "Becher", packPrice: 1.5 },
+    { name: "Butter", need: foodGuests * .015, pack: .25, suffix: "Packs", unit: "kg", oneSuffix: "Pack", packLabel: "250-g-Pack", packPrice: 2 },
+    { name: "Tacos", need: foodGuests * 1.5, pack: 12, suffix: "Packs", unit: "Stück", oneSuffix: "Pack", packLabel: "12er-Pack", packPrice: 2.4 },
+    { name: "Bier", need: drinkGuests * .7 * 1.5, pack: 5, suffix: "Fässer", unit: "l", oneSuffix: "Fass", packLabel: "5-l-Fass", packPrice: 15 },
+    { name: "Wein", need: drinkGuests * .55 * .3, pack: .75, suffix: "Flaschen", unit: "l", oneSuffix: "Flasche", packLabel: "0,75-l-Flasche", packPrice: 6 },
+    { name: "Cola", need: drinkGuests * .75 / 3, pack: 1.5, minimumPacks: 6, suffix: "Flaschen", unit: "l", oneSuffix: "Flasche", packLabel: "1,5-l-Flasche · mindestens 6er-Pack", packPrice: 2.25 },
+    { name: "Tonic Water", need: drinkGuests * .75 / 3, pack: 1, suffix: "Flaschen", unit: "l", oneSuffix: "Flasche", packLabel: "1-l-Flasche", packPrice: 2 },
+    { name: "Sprite", need: drinkGuests * .75 / 3, pack: 1.5, suffix: "Flaschen", unit: "l", oneSuffix: "Flasche", packLabel: "1,5-l-Flasche", packPrice: 2.25 },
+    { name: "Condiments-Paket", need: foodGuests ? 1 : 0, pack: 1, suffix: "Paket", unit: "Paket", oneSuffix: "Paket", packLabel: "Bacon, Schnittlauch, Salsa & Rotkohl", packPrice: 20 }
   ];
 
   const list = document.querySelector("#shopping-list");
   list.replaceChildren();
-  document.querySelector("#shopping-list-guests").textContent = `Für ${guests} Gäste aufrunden`;
+  document.querySelector("#shopping-list-guests").textContent =
+    `Für ${foodGuests} Essen-Gäste und ${drinkGuests} Getränk-Gäste aufrunden`;
 
   items.forEach((item) => {
     const packs = Math.max(item.minimumPacks || 0, Math.ceil(item.need / item.pack));
@@ -432,19 +448,20 @@ function update() {
     `${constants.confirmedGuests} bestätigt + ${includedPendingGuests} pending + ${additionalGuests} zusätzlich`;
   document.querySelector("#expected-income").textContent = euro.format(calculation.expectedIncome);
   document.querySelector("#expected-costs").textContent = euro.format(calculation.costs);
-  const averageVariableCost = constants.variableCostPerGuest;
+  const averageVariableCost =
+    constants.variableFoodCostPerGuest + constants.variableDrinkCostPerGuest;
   document.querySelector("#variable-cost-summary").textContent =
-    `Variable Kosten ansehen · ${euro.format(averageVariableCost)} pro Gast`;
+    `Variable Kosten · Essen ${euro.format(constants.variableFoodCostPerGuest)} + Getränke ${euro.format(constants.variableDrinkCostPerGuest)} pro 19:30-Gast`;
   const expectedBid = constants.bidWeights.reduce(
     (sum, bid) => sum + bid.amount * bid.weight,
     0
   );
   document.querySelector("#expected-contribution").textContent =
-    euro.format(expectedBid - constants.variableCostPerGuest);
+    euro.format(expectedBid - averageVariableCost);
   const fixedCosts = selectedFixedCosts();
   document.querySelector("#fixed-expense-total").textContent = euro.format(fixedCosts);
   document.querySelector("#details-fixed-costs").textContent = euro.format(fixedCosts);
-  renderShoppingList(calculation.guests);
+  renderShoppingList(calculation.foodGuests, calculation.drinkGuests);
   document.querySelector("#expected-result").textContent = formatSignedEuro(calculation.result);
   document.querySelector("#loss-probability").textContent = percent.format(probabilities.loss);
   document.querySelector("#break-even-probability").textContent = percent.format(probabilities.breakEven);
@@ -478,20 +495,27 @@ async function loadRegistrations() {
   if (!response.ok) throw new Error(payload.error || "Anmeldungen konnten nicht geladen werden.");
 
   const amountCounts = new Map();
-  const confirmedAmounts = payload.confirmedAmounts || [];
-  confirmedAmounts.forEach((amountValue) => {
+  const confirmedFoodAmounts = payload.confirmedFoodAmounts || [];
+  const confirmedDrinkAmounts = payload.confirmedDrinkAmounts || [];
+  const confirmedAmounts = [...confirmedFoodAmounts, ...confirmedDrinkAmounts];
+  const paidConfirmedAmounts = confirmedAmounts.filter((amountValue) => Number(amountValue) > 0);
+  paidConfirmedAmounts.forEach((amountValue) => {
     const amount = Number(amountValue);
-    if (amount > 0) amountCounts.set(amount, (amountCounts.get(amount) || 0) + 1);
+    amountCounts.set(amount, (amountCounts.get(amount) || 0) + 1);
   });
 
   constants.confirmedGuests = confirmedAmounts.length;
   constants.confirmedIncome = confirmedAmounts.reduce((sum, amount) => sum + (Number(amount) || 0), 0);
-  const pendingAmounts = payload.pendingAmounts || [];
+  constants.confirmedFoodGuests = confirmedFoodAmounts.length;
+  const pendingFoodAmounts = payload.pendingFoodAmounts || [];
+  const pendingDrinkAmounts = payload.pendingDrinkAmounts || [];
+  const pendingAmounts = [...pendingFoodAmounts, ...pendingDrinkAmounts];
   constants.pendingGuests = pendingAmounts.length;
   constants.pendingIncome = pendingAmounts.reduce((sum, amount) => sum + (Number(amount) || 0), 0);
+  constants.pendingFoodGuests = pendingFoodAmounts.length;
   constants.bidWeights = [...amountCounts].map(([amount, count]) => ({
     amount,
-    weight: count / confirmedAmounts.length
+    weight: count / paidConfirmedAmounts.length
   }));
 
   document.querySelector("#confirmed-registration-count").textContent = String(confirmedAmounts.length);
@@ -499,7 +523,7 @@ async function loadRegistrations() {
   document.querySelector("#pending-registration-count").textContent = String(constants.pendingGuests);
   document.querySelector("#pending-toggle-amount").textContent = `+ ${euro.format(constants.pendingIncome)}`;
   document.querySelector("#pending-toggle-description").textContent =
-    `${constants.pendingGuests} offene 19:30-Anmeldung${constants.pendingGuests === 1 ? "" : "en"}`;
+    `${pendingFoodAmounts.length} offene 19:30- und ${pendingDrinkAmounts.length} offene 21:30-Anmeldungen`;
   document.querySelector("#details-confirmed-income").textContent = euro.format(constants.confirmedIncome);
   document.querySelector("#registration-sync-status").textContent =
     payload.dataSource === "local"

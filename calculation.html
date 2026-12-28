@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#050505">
     <title>Wild · Kalkulation</title>
-    <link rel="stylesheet" href="/calculation.css?v=2">
+    <link rel="stylesheet" href="/calculation.css?v=3">
   </head>
   <body>
     <main class="shell">
@@ -36,8 +36,8 @@
           <h1>Break-even Übersicht</h1>
           <p>
             Die Kurve zeigt, wie sich das Ergebnis bei der gewählten Teilnehmerzahl verteilen kann.
-            Dafür werden die tatsächlich beobachteten 19:30-Gebote wiederholt gezogen und mit den
-            aktuellen Fixkosten und variablen Kosten verrechnet. Bewege den Slider für zusätzliche
+            Dafür werden die tatsächlich beobachteten Beiträge wiederholt gezogen und mit den
+            aktuellen Fixkosten sowie getrennten Essen- und Getränkekosten verrechnet. Bewege den Slider für zusätzliche
             Teilnehmer, um zu sehen, ab welcher Gesamtzahl die Veranstaltung voraussichtlich
             Break-even erreicht.
           </p>
@@ -135,7 +135,7 @@
               <h2>Fixkosten</h2>
               <p class="fixed-cost-explanation">
                 Fixkosten fallen unabhängig von der Teilnehmerzahl an und müssen zuerst gedeckt werden.
-                Pro zusätzlichem Gast entstehen theoretisch 8,915 € variable Kosten.
+                Pro zusätzlichem 19:30-Gast entstehen theoretisch 3,195 € Essenskosten und 5,720 € Getränkekosten.
                 Die Einkaufsliste zeigt daneben die auf ganze Packungen aufgerundete Menge. Vom aktuellen erwarteten Beitrag
                 bleiben daher im Mittel <span id="expected-contribution">—</span> Deckungsbeitrag für die Fixkosten; der Break-even ist erreicht,
                 wenn diese Deckungsbeiträge die ausgewählten Fixkosten tragen.
@@ -144,23 +144,25 @@
           </div>
 
           <details class="variable-cost-details">
-            <summary id="variable-cost-summary">Variable Kosten ansehen · 8,915 € pro Gast</summary>
+            <summary id="variable-cost-summary">Variable Kosten · Essen 3,195 € + Getränke 5,720 € pro 19:30-Gast</summary>
             <div class="details-content variable-cost-list">
+              <p class="variable-cost-heading"><span>Essen · pro 19:30-Gast</span><strong>3,195 €</strong></p>
               <p><span>Hähnchen</span><strong>2,250 €</strong></p>
               <p><span>Kartoffeln</span><strong>0,300 €</strong></p>
               <p><span>Sour Cream</span><strong>0,225 €</strong></p>
               <p><span>Butter</span><strong>0,120 €</strong></p>
               <p><span>Tacos</span><strong>0,300 €</strong></p>
+              <p class="variable-cost-heading"><span>Getränke · pro Gast</span><strong>5,720 €</strong></p>
               <p><span>Bier · 70 % × 1,5 l</span><strong>3,150 €</strong></p>
               <p><span>Wein · 55 % × 0,3 l</span><strong>1,320 €</strong></p>
               <p><span>Cola, Tonic & Sprite · je 0,25 l</span><strong>1,250 €</strong></p>
               <p class="details-note">
-                Konservative Schätzung für die ganze Nacht: erwartete Mengen über alle 19:30-Gäste.
+                Konservative Schätzung für die ganze Nacht. Essenskosten gelten nur für 19:30-Gäste,
+                Getränkekosten für Gäste beider Slots.
                 Das sind theoretische Durchschnittskosten. Die Einkaufsliste zeigt den theoretischen Bedarf
                 und daneben die auf ganze Packungen aufgerundete reale Menge.
                 Soda ist aus den variablen Kosten entfernt.
                 Bacon, Schnittlauch, Salsa und Rotkohl sind als 20-€-Condiments-Paket in den Fixkosten enthalten.
-                21:30-Gäste sind vollständig ausgeschlossen: Sie essen nicht und bringen eigene Getränke mit.
                 Spirituosen sind ebenfalls nicht eingerechnet.
               </p>
             </div>
@@ -248,7 +250,7 @@
 
           <div class="registration-live">
             <div>
-              <span>Bestätigte 19:30-Anmeldungen</span>
+              <span>Bestätigte Anmeldungen</span>
               <strong id="confirmed-registration-count">—</strong>
             </div>
             <div>
@@ -262,7 +264,7 @@
             <p id="registration-sync-status">Wird mit den Anmeldungen synchronisiert.</p>
           </div>
           <label class="toggle-item pending-toggle">
-            <span><strong>Inkludiere Pending</strong><small id="pending-toggle-description">Offene 19:30-Anmeldungen einbeziehen</small></span>
+            <span><strong>Inkludiere Pending</strong><small id="pending-toggle-description">Offene 19:30- und 21:30-Anmeldungen einbeziehen</small></span>
             <span class="toggle-price" id="pending-toggle-amount">0,00 €</span>
             <input id="pending-toggle" type="checkbox">
             <span class="toggle" aria-hidden="true"></span>
@@ -271,7 +273,7 @@
           <details>
             <summary>Bereits eingerechnet</summary>
             <div class="details-content">
-              <p><span>Bestätigte 19:30-Beiträge</span><strong id="details-confirmed-income">—</strong></p>
+              <p><span>Bestätigte Beiträge</span><strong id="details-confirmed-income">—</strong></p>
               <p><span>Gewählte Fixkosten</span><strong id="details-fixed-costs">112,00 €</strong></p>
               <p class="details-note">Kostendeckung gilt bei einem Ergebnis zwischen −10 € und +10 €.</p>
             </div>
@@ -290,7 +292,7 @@
 
       </section>
     </main>
-    <script src="/calculation.js?v=6"></script>
+    <script src="/calculation.js?v=7"></script>
     <script type="module" src="/header-logo.js?v=1"></script>
   </body>
 </html>

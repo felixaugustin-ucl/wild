@@ -1005,6 +1005,15 @@ details[open] summary::after {
   max-width: none;
 }
 
+.variable-cost-list .variable-cost-heading {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--paper);
+  font-weight: 700;
+}
+
 .shopping-list {
   margin-bottom: 46px;
   border: 1px solid var(--line);

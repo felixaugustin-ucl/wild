@@ -30,17 +30,25 @@ export async function onRequestGet(context) {
     "SELECT slot, amount, status FROM registrations"
   ).all();
   const registrations = result.results || [];
-  const confirmed = registrations.filter((registration) =>
+  const confirmedFood = registrations.filter((registration) =>
     registration.slot === "19:30" && registration.status === "confirmed"
   );
-  const pending = registrations.filter((registration) =>
+  const pendingFood = registrations.filter((registration) =>
     registration.slot === "19:30" && registration.status === "pending"
+  );
+  const confirmedDrinks = registrations.filter((registration) =>
+    registration.slot === "21:30" && registration.status === "confirmed"
+  );
+  const pendingDrinks = registrations.filter((registration) =>
+    registration.slot === "21:30" && registration.status === "pending"
   );
 
   return json({
     ok: true,
     dataSource: "live",
-    confirmedAmounts: confirmed.map((registration) => Number(registration.amount) || 0),
-    pendingAmounts: pending.map((registration) => Number(registration.amount) || 0)
+    confirmedFoodAmounts: confirmedFood.map((registration) => Number(registration.amount) || 0),
+    pendingFoodAmounts: pendingFood.map((registration) => Number(registration.amount) || 0),
+    confirmedDrinkAmounts: confirmedDrinks.map((registration) => Number(registration.amount) || 0),
+    pendingDrinkAmounts: pendingDrinks.map((registration) => Number(registration.amount) || 0)
   });
 }
