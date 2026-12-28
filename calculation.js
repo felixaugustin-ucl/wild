@@ -7,15 +7,13 @@ const logoutButton = document.querySelector("#logout-button");
 const participantSlider = document.querySelector("#participant-slider");
 const participantCount = document.querySelector("#participant-count");
 const pendingToggle = document.querySelector("#pending-toggle");
-const costToggles = [...document.querySelectorAll("[data-cost]")];
 const fixedExpenseForm = document.querySelector("#fixed-expense-form");
 const fixedExpenseName = document.querySelector("#fixed-expense-name");
 const fixedExpenseAmount = document.querySelector("#fixed-expense-amount");
-const customExpenseList = document.querySelector("#custom-expense-list");
+const fixedExpenseList = document.querySelector("#fixed-expense-list");
 const sessionKey = "wild-calculation-access";
 const passwordKey = "wild-calculation-password";
-const fixedExpensesKey = "wild-custom-fixed-expenses";
-const fixedExpenseOverridesKey = "wild-fixed-expense-overrides";
+const fixedExpensesKey = "wild-fixed-expenses-v2";
 const passwordHash = "bc105b6a1dfce9b5ad6a2e9b9f9dad98888a6f0e6bff7d64bee58eb3d59d1279";
 
 const constants = {
@@ -26,16 +24,20 @@ const constants = {
   pendingIncome: 0,
   pendingFoodGuests: 0,
   fixedExpenses: [
-    { id: "torches", name: "Fackeln", amount: 22 },
-    { id: "spirits", name: "Grey Goose + Kahlúa", amount: 70 },
-    { id: "condiments", name: "Condiments: Bacon, Schnittlauch, Salsa & Rotkohl", amount: 20 }
+    { id: "condiments", name: "Condiments-Paket", note: "Bacon, Schnittlauch, Salsa & Rotkohl", amount: 20, included: true },
+    { id: "torches", name: "Fackeln", note: "Bereits ausgegeben", amount: 22, included: true },
+    { id: "spirits", name: "Grey Goose + Kahlúa", note: "Bereits gekauft", amount: 70, included: true },
+    { id: "charcoal", name: "Grillkohle", note: "Noch zu kaufen", amount: 15, included: false },
+    { id: "sound", name: "Musikanlage", note: "1 Nacht", amount: 70, included: false },
+    { id: "champagne", name: "Champagner", note: "Optional", amount: 80, included: false },
+    { id: "gin", name: "Zwei Gin-Flaschen", note: "Optional", amount: 35, included: false },
+    { id: "osborne", name: "Osborne zusätzlich", note: "Optional", amount: 18, included: false }
   ],
   variableFoodCostPerGuest: 3.195,
   variableDrinkCostPerGuest: 5.72,
   bidWeights: []
 };
-let customFixedExpenses = loadCustomFixedExpenses();
-let fixedExpenseOverrides = loadFixedExpenseOverrides();
+let fixedExpenses = loadFixedExpenses();
 let registrationPassword = sessionStorage.getItem(passwordKey) || "";
 
 const euro = new Intl.NumberFormat("de-DE", {
@@ -65,66 +67,85 @@ async function hashPassword(value) {
 }
 
 function selectedFixedCosts() {
-  const definedFixedCosts = constants.fixedExpenses.reduce((sum, expense) => {
-    const override = fixedExpenseOverrides[expense.id];
-    return sum + Number(override?.amount ?? expense.amount);
-  }, 0);
-  const customFixedCosts = customFixedExpenses.reduce((sum, expense) => sum + expense.amount, 0);
-  return definedFixedCosts + customFixedCosts + costToggles.reduce(
-    (sum, toggle) => sum + (toggle.checked ? Number(toggle.dataset.cost) : 0),
+  return fixedExpenses.reduce(
+    (sum, expense) => sum + (expense.included ? Number(expense.amount) || 0 : 0),
     0
   );
 }
 
-function loadFixedExpenseOverrides() {
+function loadFixedExpenses() {
   try {
-    const saved = JSON.parse(localStorage.getItem(fixedExpenseOverridesKey) || "{}");
-    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    const saved = JSON.parse(localStorage.getItem(fixedExpensesKey) || "null");
+    if (Array.isArray(saved)) {
+      return saved.filter((expense) =>
+        typeof expense.id === "string" &&
+        typeof expense.name === "string" &&
+        Number.isFinite(Number(expense.amount))
+      ).map((expense) => ({
+        id: expense.id,
+        name: expense.name.trim() || "Fixkosten",
+        note: String(expense.note || ""),
+        amount: Math.max(0, Number(expense.amount) || 0),
+        included: expense.included !== false
+      }));
+    }
   } catch {
-    return {};
+    // Fall back to the default list when local data is invalid.
+  }
+  try {
+    const overrides = JSON.parse(localStorage.getItem("wild-fixed-expense-overrides") || "{}");
+    const custom = JSON.parse(localStorage.getItem("wild-custom-fixed-expenses") || "[]");
+    const migratedDefaults = constants.fixedExpenses.map((expense) => ({
+      ...expense,
+      ...(overrides[expense.id] || {})
+    }));
+    const migratedCustom = Array.isArray(custom) ? custom
+      .filter((expense) => typeof expense.name === "string" && Number.isFinite(Number(expense.amount)))
+      .map((expense) => ({
+        id: crypto.randomUUID(),
+        name: expense.name,
+        note: "",
+        amount: Math.max(0, Number(expense.amount) || 0),
+        included: true
+      })) : [];
+    return [...migratedDefaults, ...migratedCustom];
+  } catch {
+    return constants.fixedExpenses.map((expense) => ({ ...expense }));
   }
 }
 
-function persistFixedExpenseOverrides() {
-  localStorage.setItem(fixedExpenseOverridesKey, JSON.stringify(fixedExpenseOverrides));
+function persistFixedExpenses() {
+  localStorage.setItem(fixedExpensesKey, JSON.stringify(fixedExpenses));
 }
 
-function loadCustomFixedExpenses() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(fixedExpensesKey) || "[]");
-    if (!Array.isArray(saved)) return [];
-    return saved.filter((expense) =>
-      typeof expense.name === "string" &&
-      expense.name.trim() &&
-      Number.isFinite(expense.amount) &&
-      expense.amount > 0
-    );
-  } catch {
-    return [];
-  }
-}
-
-function persistCustomFixedExpenses() {
-  localStorage.setItem(fixedExpensesKey, JSON.stringify(customFixedExpenses));
-}
-
-function renderCustomFixedExpenses() {
-  customExpenseList.replaceChildren();
-
-  customFixedExpenses.forEach((expense, index) => {
+function renderFixedExpenses() {
+  fixedExpenseList.replaceChildren();
+  fixedExpenses.forEach((expense) => {
     const row = document.createElement("div");
-    row.className = "custom-expense-row";
+    row.className = "managed-expense-row";
 
     const name = document.createElement("input");
     name.className = "expense-name-input";
     name.value = expense.name;
-    name.setAttribute("aria-label", "Name der zusätzlichen Fixkosten");
+    name.maxLength = 60;
+    name.setAttribute("aria-label", "Bezeichnung der Fixkosten");
     name.addEventListener("input", () => {
-      expense.name = name.value.trim() || "Zusätzliche Fixkosten";
-      persistCustomFixedExpenses();
+      expense.name = name.value.trim() || "Fixkosten";
+      persistFixedExpenses();
+      update();
     });
-    const label = document.createElement("small");
-    label.textContent = "Zusätzlich";
+
+    const note = document.createElement("input");
+    note.className = "expense-note-input";
+    note.value = expense.note;
+    note.maxLength = 100;
+    note.placeholder = "Notiz";
+    note.setAttribute("aria-label", `Notiz für ${expense.name}`);
+    note.addEventListener("input", () => {
+      expense.note = note.value.trim();
+      persistFixedExpenses();
+    });
+
     const amount = document.createElement("label");
     amount.className = "expense-amount-input";
     const amountInput = document.createElement("input");
@@ -139,104 +160,41 @@ function renderCustomFixedExpenses() {
     amount.append(amountInput, currency);
     amountInput.addEventListener("input", () => {
       expense.amount = Math.max(0, Number(amountInput.value) || 0);
-      persistCustomFixedExpenses();
+      persistFixedExpenses();
       update();
     });
+
+    const includedLabel = document.createElement("label");
+    includedLabel.className = "expense-included";
+    const included = document.createElement("input");
+    included.type = "checkbox";
+    included.checked = expense.included;
+    included.setAttribute("aria-label", `${expense.name} einbeziehen`);
+    const toggle = document.createElement("span");
+    toggle.className = "toggle";
+    toggle.setAttribute("aria-hidden", "true");
+    includedLabel.append(included, toggle);
+    included.addEventListener("change", () => {
+      expense.included = included.checked;
+      persistFixedExpenses();
+      update();
+    });
+
     const removeButton = document.createElement("button");
     removeButton.type = "button";
     removeButton.className = "remove-expense";
     removeButton.setAttribute("aria-label", `${expense.name} entfernen`);
     removeButton.textContent = "×";
     removeButton.addEventListener("click", () => {
-      customFixedExpenses.splice(index, 1);
-      persistCustomFixedExpenses();
-      renderCustomFixedExpenses();
+      if (!window.confirm(`„${expense.name}“ löschen?`)) return;
+      fixedExpenses = fixedExpenses.filter((item) => item.id !== expense.id);
+      persistFixedExpenses();
+      renderFixedExpenses();
       update();
     });
 
-    row.append(name, label, amount, removeButton);
-    customExpenseList.append(row);
-  });
-}
-
-function initializeEditableExpenses() {
-  document.querySelectorAll("[data-expense-id]").forEach((row) => {
-    const id = row.dataset.expenseId;
-    const nameText = row.querySelector(".expense-name");
-    const noteText = row.querySelector(".expense-note");
-    const amountText = row.querySelector(".expense-amount");
-    const editButton = row.querySelector(".edit-expense");
-    const toggle = row.querySelector("[data-cost]");
-    const override = fixedExpenseOverrides[id] || {};
-
-    if (nameText && override.name) nameText.textContent = override.name;
-    if (noteText && override.note) noteText.textContent = override.note;
-    if (amountText && Object.hasOwn(override, "amount") && Number.isFinite(Number(override.amount))) {
-      amountText.dataset.amount = String(override.amount);
-      amountText.textContent = euro.format(override.amount);
-      if (toggle) toggle.dataset.cost = String(override.amount);
-    }
-    nameText.dataset.value = nameText.textContent.trim();
-    noteText.dataset.value = noteText.textContent.trim();
-
-    const finish = () => {
-      if (!row.classList.contains("editing")) return;
-      const amountInputValue = amountText.querySelector("input")?.value;
-      const next = {
-        name: nameText.querySelector("input")?.value.trim() || nameText.dataset.value,
-        note: noteText.querySelector("input")?.value.trim() || noteText.dataset.value,
-        amount: Math.max(0, amountInputValue === "" ? Number(amountText.dataset.amount) : Number(amountInputValue))
-      };
-      fixedExpenseOverrides[id] = next;
-      nameText.textContent = next.name;
-      noteText.textContent = next.note;
-      nameText.dataset.value = next.name;
-      noteText.dataset.value = next.note;
-      amountText.dataset.amount = String(next.amount);
-      amountText.textContent = euro.format(next.amount);
-      if (toggle) toggle.dataset.cost = String(next.amount);
-      persistFixedExpenseOverrides();
-      row.classList.remove("editing");
-      update();
-    };
-
-    editButton?.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      row.classList.add("editing");
-      nameText.innerHTML = `<input class="expense-name-input" value="">`;
-      noteText.innerHTML = `<input class="expense-note-input" value="">`;
-      amountText.innerHTML = `<input class="expense-amount-value" type="number" min="0" max="10000" step="0.01"><span>€</span>`;
-      const nameInput = nameText.querySelector("input");
-      const noteInput = noteText.querySelector("input");
-      const amountInput = amountText.querySelector("input");
-      nameInput.value = fixedExpenseOverrides[id]?.name || nameText.dataset.value || "";
-      noteInput.value = fixedExpenseOverrides[id]?.note || noteText.dataset.value || "";
-      amountInput.value = fixedExpenseOverrides[id]?.amount ?? amountText.dataset.amount ?? "0";
-      [nameInput, noteInput, amountInput].forEach((input) => {
-        input.addEventListener("keydown", (keyEvent) => {
-          if (keyEvent.key === "Enter") {
-            keyEvent.preventDefault();
-            finish();
-          }
-        });
-        input.addEventListener("blur", () => {
-          window.setTimeout(() => {
-            if (!row.contains(document.activeElement)) finish();
-          });
-        });
-      });
-      nameInput.focus();
-      nameInput.select();
-    });
-
-    const visualToggle = row.querySelector(".toggle");
-    visualToggle?.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      toggle.checked = !toggle.checked;
-      toggle.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    row.append(name, note, amount, includedLabel, removeButton);
+    fixedExpenseList.append(row);
   });
 }
 
@@ -580,22 +538,26 @@ logoutButton.addEventListener("click", () => {
 
 participantSlider.addEventListener("input", update);
 pendingToggle.addEventListener("change", update);
-costToggles.forEach((toggle) => toggle.addEventListener("change", update));
-initializeEditableExpenses();
 fixedExpenseForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const name = fixedExpenseName.value.trim();
   const amount = Number(fixedExpenseAmount.value);
   if (!name || !Number.isFinite(amount) || amount <= 0) return;
 
-  customFixedExpenses.push({ name, amount });
-  persistCustomFixedExpenses();
-  renderCustomFixedExpenses();
+  fixedExpenses.push({
+    id: crypto.randomUUID(),
+    name,
+    note: "",
+    amount,
+    included: true
+  });
+  persistFixedExpenses();
+  renderFixedExpenses();
   fixedExpenseForm.reset();
   fixedExpenseName.focus();
   update();
 });
-renderCustomFixedExpenses();
+renderFixedExpenses();
 
 if (sessionStorage.getItem(sessionKey) === "true" && registrationPassword) {
   unlock();

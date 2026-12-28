@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#050505">
     <title>Wild · Kalkulation</title>
-    <link rel="stylesheet" href="/calculation.css?v=3">
+    <link rel="stylesheet" href="/calculation.css?v=4">
   </head>
   <body>
     <main class="shell">
@@ -173,61 +173,7 @@
               <h3 id="fixed-expenses-title">Fixkosten gesamt</h3>
               <strong id="fixed-expense-total">112,00 €</strong>
             </div>
-            <div class="fixed-expense-list">
-              <div class="fixed-expense-row" data-expense-id="condiments">
-                <div class="expense-copy"><strong class="expense-name">Condiments-Paket</strong><small class="expense-note">Bacon, Schnittlauch, Salsa & Rotkohl</small></div>
-                <strong class="expense-amount" data-amount="20">20,00 €</strong>
-                <button class="edit-expense" type="button" aria-label="Condiments-Paket bearbeiten">✎</button>
-              </div>
-              <div class="fixed-expense-row" data-expense-id="torches">
-                <div class="expense-copy"><strong class="expense-name">Fackeln</strong><small class="expense-note">Bereits ausgegeben</small></div>
-                <strong class="expense-amount" data-amount="22">22,00 €</strong>
-                <button class="edit-expense" type="button" aria-label="Fackeln bearbeiten">✎</button>
-              </div>
-              <div class="fixed-expense-row" data-expense-id="spirits">
-                <div class="expense-copy"><strong class="expense-name">Grey Goose + Kahlúa</strong><small class="expense-note">Bereits gekauft</small></div>
-                <strong class="expense-amount" data-amount="70">70,00 €</strong>
-                <button class="edit-expense" type="button" aria-label="Grey Goose + Kahlúa bearbeiten">✎</button>
-              </div>
-            </div>
-            <div class="toggle-list fixed-cost-toggles">
-              <label class="toggle-item" data-expense-id="charcoal">
-                <span class="expense-copy"><strong class="expense-name">Grillkohle</strong><small class="expense-note">Noch zu kaufen</small></span>
-                <strong class="expense-amount toggle-price" data-amount="15">15,00 €</strong>
-                <button class="edit-expense" type="button" aria-label="Grillkohle bearbeiten">✎</button>
-                <input type="checkbox" data-cost="15">
-                <span class="toggle" aria-hidden="true"></span>
-              </label>
-              <label class="toggle-item" data-expense-id="sound">
-                <span class="expense-copy"><strong class="expense-name">Musikanlage</strong><small class="expense-note">1 Nacht</small></span>
-                <strong class="expense-amount toggle-price" data-amount="70">70,00 €</strong>
-                <button class="edit-expense" type="button" aria-label="Musikanlage bearbeiten">✎</button>
-                <input type="checkbox" data-cost="70">
-                <span class="toggle" aria-hidden="true"></span>
-              </label>
-              <label class="toggle-item" data-expense-id="champagne">
-                <span class="expense-copy"><strong class="expense-name">Champagner</strong><small class="expense-note">Optional</small></span>
-                <strong class="expense-amount toggle-price" data-amount="80">80,00 €</strong>
-                <button class="edit-expense" type="button" aria-label="Champagner bearbeiten">✎</button>
-                <input type="checkbox" data-cost="80">
-                <span class="toggle" aria-hidden="true"></span>
-              </label>
-              <label class="toggle-item" data-expense-id="gin">
-                <span class="expense-copy"><strong class="expense-name">Zwei Gin-Flaschen</strong><small class="expense-note">Optional</small></span>
-                <strong class="expense-amount toggle-price" data-amount="35">35,00 €</strong>
-                <button class="edit-expense" type="button" aria-label="Zwei Gin-Flaschen bearbeiten">✎</button>
-                <input type="checkbox" data-cost="35">
-                <span class="toggle" aria-hidden="true"></span>
-              </label>
-              <label class="toggle-item" data-expense-id="osborne">
-                <span class="expense-copy"><strong class="expense-name">Osborne zusätzlich</strong><small class="expense-note">Optional</small></span>
-                <strong class="expense-amount toggle-price" data-amount="18">18,00 €</strong>
-                <button class="edit-expense" type="button" aria-label="Osborne zusätzlich bearbeiten">✎</button>
-                <input type="checkbox" data-cost="18">
-                <span class="toggle" aria-hidden="true"></span>
-              </label>
-            </div>
-            <div id="custom-expense-list" class="custom-expense-list" aria-live="polite"></div>
+            <div id="fixed-expense-list" class="fixed-expense-list" aria-live="polite"></div>
             <form id="fixed-expense-form" class="fixed-expense-form">
               <label>
                 <span>Bezeichnung</span>
@@ -240,7 +186,7 @@
                   <span>€</span>
                 </div>
               </label>
-              <button type="submit">Fixkosten hinzufügen</button>
+              <button type="submit">+ Fixkosten hinzufügen</button>
             </form>
           </section>
 
@@ -292,7 +238,7 @@
 
       </section>
     </main>
-    <script src="/calculation.js?v=7"></script>
+    <script src="/calculation.js?v=8"></script>
     <script type="module" src="/header-logo.js?v=1"></script>
   </body>
 </html>
