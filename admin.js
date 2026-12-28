@@ -56,11 +56,15 @@ function renderSummary(registrations) {
   const fundsCollected = registrations
     .filter((row) => row.status === "confirmed")
     .reduce((total, row) => total + (Number(row.amount) || 0), 0);
+  const pendingFunds = registrations
+    .filter((row) => row.status === "pending")
+    .reduce((total, row) => total + (Number(row.amount) || 0), 0);
   summary.replaceChildren();
 
   for (const [key, label] of [
     ["total", "Gesamt"],
     ["pending", "Ausstehend"],
+    ["pendingFunds", "Ausstehend Betrag"],
     ["confirmed", "Bestätigt"],
     ["rejected", "Abgelehnt"],
     ["funds", "Einnahmen"]
@@ -68,8 +72,10 @@ function renderSummary(registrations) {
     const card = document.createElement("article");
     card.className = "summary-card";
     const strong = document.createElement("strong");
-    strong.textContent = key === "funds"
-      ? new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(fundsCollected)
+    strong.textContent = ["funds", "pendingFunds"].includes(key)
+      ? new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(
+          key === "funds" ? fundsCollected : pendingFunds
+        )
       : String(counts[key]);
     const span = document.createElement("span");
     span.textContent = label;

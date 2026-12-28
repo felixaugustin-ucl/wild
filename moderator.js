@@ -6,6 +6,7 @@ const passwordInput = document.querySelector("#password");
 const logoutButton = document.querySelector("#logout-button");
 const dashboardStatus = document.querySelector("#dashboard-status");
 const registrationsBody = document.querySelector("#registrations-body");
+const summary = document.querySelector("#summary");
 
 let password = sessionStorage.getItem("majid-moderator-password") || "";
 
@@ -25,6 +26,21 @@ async function api(path, options = {}) {
 
 function renderRegistrations(registrations, proposals) {
   registrationsBody.replaceChildren();
+  const pendingFunds = registrations
+    .filter((registration) => registration.status === "pending")
+    .reduce((total, registration) => total + (Number(registration.amount) || 0), 0);
+  const card = document.createElement("article");
+  card.className = "summary-card";
+  const strong = document.createElement("strong");
+  strong.textContent = new Intl.NumberFormat("de-DE", {
+    style: "currency",
+    currency: "EUR"
+  }).format(pendingFunds);
+  const label = document.createElement("span");
+  label.textContent = "Ausstehend Betrag";
+  card.append(strong, label);
+  summary.replaceChildren(card);
+
   const pendingByRegistration = new Map(
     proposals.map((proposal) => [proposal.registration_id, proposal])
   );
