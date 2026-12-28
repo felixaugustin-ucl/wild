@@ -20,3 +20,5 @@ find . -mindepth 1 -maxdepth 1 \
   ! -name functions \
   ! -name schema.sql \
   -exec cp -R {} dist/ \;
+
+cp dist/calculation.js dist/calculation-fixed-costs.js

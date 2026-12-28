@@ -102,7 +102,7 @@ function loadFixedExpenses() {
     const migratedCustom = Array.isArray(custom) ? custom
       .filter((expense) => typeof expense.name === "string" && Number.isFinite(Number(expense.amount)))
       .map((expense) => ({
-        id: crypto.randomUUID(),
+        id: newFixedExpenseId(),
         name: expense.name,
         note: "",
         amount: Math.max(0, Number(expense.amount) || 0),
@@ -116,6 +116,11 @@ function loadFixedExpenses() {
 
 function persistFixedExpenses() {
   localStorage.setItem(fixedExpensesKey, JSON.stringify(fixedExpenses));
+}
+
+function newFixedExpenseId() {
+  return globalThis.crypto?.randomUUID?.()
+    || `expense-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
 function renderFixedExpenses() {
@@ -541,11 +546,11 @@ pendingToggle.addEventListener("change", update);
 fixedExpenseForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const name = fixedExpenseName.value.trim();
-  const amount = Number(fixedExpenseAmount.value);
+  const amount = Number(fixedExpenseAmount.value.replace(",", "."));
   if (!name || !Number.isFinite(amount) || amount <= 0) return;
 
   fixedExpenses.push({
-    id: crypto.randomUUID(),
+    id: newFixedExpenseId(),
     name,
     note: "",
     amount,
