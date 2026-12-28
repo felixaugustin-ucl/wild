@@ -17,7 +17,7 @@ export const defaultFaqs = [
   },
   {
     question: "Was, wenn sich etwas ändert?",
-    answer: "Ab 21.30 Uhr kannst du kommen, gehen und absagen, wann du willst. Wenn du zur 19.30-Crew gehörst, bekommst du leider keinen Refund mehr."
+    answer: "Nach der Zahlung ist eine Rückerstattung grundsätzlich nicht mehr möglich. Eine Ausnahme gilt nur bei höherer Gewalt."
   },
   {
     question: "Kann ich auch später kommen?",
