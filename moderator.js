@@ -26,20 +26,41 @@ async function api(path, options = {}) {
 
 function renderRegistrations(registrations, proposals) {
   registrationsBody.replaceChildren();
+  const counts = {
+    total: registrations.length,
+    confirmed: registrations.filter((registration) => registration.status === "confirmed").length,
+    pending: registrations.filter((registration) => registration.status === "pending").length,
+    rejected: registrations.filter((registration) => registration.status === "rejected").length
+  };
+  const fundsCollected = registrations
+    .filter((registration) => registration.status === "confirmed")
+    .reduce((total, registration) => total + (Number(registration.amount) || 0), 0);
   const pendingFunds = registrations
     .filter((registration) => registration.status === "pending")
     .reduce((total, registration) => total + (Number(registration.amount) || 0), 0);
-  const card = document.createElement("article");
-  card.className = "summary-card";
-  const strong = document.createElement("strong");
-  strong.textContent = new Intl.NumberFormat("de-DE", {
-    style: "currency",
-    currency: "EUR"
-  }).format(pendingFunds);
-  const label = document.createElement("span");
-  label.textContent = "Ausstehend Betrag";
-  card.append(strong, label);
-  summary.replaceChildren(card);
+  summary.replaceChildren();
+
+  for (const [key, label] of [
+    ["total", "Gesamt"],
+    ["pending", "Ausstehend"],
+    ["pendingFunds", "Ausstehend Betrag"],
+    ["confirmed", "Bestätigt"],
+    ["rejected", "Abgelehnt"],
+    ["funds", "Einnahmen"]
+  ]) {
+    const card = document.createElement("article");
+    card.className = "summary-card";
+    const strong = document.createElement("strong");
+    strong.textContent = ["funds", "pendingFunds"].includes(key)
+      ? new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(
+          key === "funds" ? fundsCollected : pendingFunds
+        )
+      : String(counts[key]);
+    const span = document.createElement("span");
+    span.textContent = label;
+    card.append(strong, span);
+    summary.append(card);
+  }
 
   const pendingByRegistration = new Map(
     proposals.map((proposal) => [proposal.registration_id, proposal])
