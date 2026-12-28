@@ -4,6 +4,10 @@ import * as rejection from "../functions/api/admin/reject.js";
 import * as reset from "../functions/api/admin/reset.js";
 import * as phoneUpdate from "../functions/api/admin/update-phone.js";
 import * as proposals from "../functions/api/admin/proposals.js";
+import * as templates from "../functions/api/admin/templates.js";
+import * as deletion from "../functions/api/admin/delete.js";
+import * as faqs from "../functions/api/faqs.js";
+import * as analyticsRegistrations from "../functions/api/analytics/registrations.js";
 
 export default {
   async fetch(request, env, ctx) {
@@ -13,6 +17,36 @@ export default {
       const context = { request, env, ctx, params: {} };
       if (request.method === "POST") return registrations.onRequestPost(context);
       if (request.method === "GET") return registrations.onRequestGet(context);
+      return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), {
+        status: 405,
+        headers: { "content-type": "application/json" }
+      });
+    }
+
+    if (url.pathname === "/api/faqs") {
+      if (request.method === "GET") {
+        return faqs.onRequestGet({ request, env, ctx, params: {} });
+      }
+      return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), {
+        status: 405,
+        headers: { "content-type": "application/json" }
+      });
+    }
+
+    if (url.pathname === "/api/analytics/registrations") {
+      if (request.method !== "GET") {
+        return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), {
+          status: 405,
+          headers: { "content-type": "application/json" }
+        });
+      }
+      return analyticsRegistrations.onRequestGet({ request, env, ctx, params: {} });
+    }
+
+    if (url.pathname === "/api/admin/faqs") {
+      if (request.method === "PUT") {
+        return faqs.onRequestPut({ request, env, ctx, params: {} });
+      }
       return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), {
         status: 405,
         headers: { "content-type": "application/json" }
@@ -37,6 +71,16 @@ export default {
         });
       }
       return rejection.onRequestPost({ request, env, ctx, params: {} });
+    }
+
+    if (url.pathname === "/api/admin/delete") {
+      if (request.method !== "POST") {
+        return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), {
+          status: 405,
+          headers: { "content-type": "application/json" }
+        });
+      }
+      return deletion.onRequestPost({ request, env, ctx, params: {} });
     }
 
     if (url.pathname === "/api/admin/reset") {
@@ -79,9 +123,28 @@ export default {
       return proposals.onRequestDecide({ request, env, ctx, params: {} });
     }
 
+    if (url.pathname === "/api/admin/templates") {
+      if (request.method !== "GET") return new Response(null, { status: 405 });
+      return templates.onRequestGet({ request, env, ctx, params: {} });
+    }
+
+    if (url.pathname === "/api/admin/templates/test") {
+      if (request.method !== "POST") return new Response(null, { status: 405 });
+      return templates.onRequestTest({ request, env, ctx, params: {} });
+    }
+
     if (url.pathname === "/admin" || url.pathname === "/admin/") {
       const adminUrl = new URL("/admin.html", request.url);
       return env.ASSETS.fetch(new Request(adminUrl.toString(), request));
+    }
+
+    if (url.pathname === "/calculation" || url.pathname === "/calculation/") {
+      return Response.redirect(new URL("/analytics", request.url), 308);
+    }
+
+    if (url.pathname === "/analytics" || url.pathname === "/analytics/") {
+      const calculationUrl = new URL("/calculation.html", request.url);
+      return env.ASSETS.fetch(new Request(calculationUrl.toString(), request));
     }
 
     if (url.pathname === "/majid" || url.pathname === "/majid/") {
