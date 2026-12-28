@@ -64,7 +64,7 @@ function renderSummary(registrations) {
   for (const [key, label] of [
     ["total", "Gesamt"],
     ["pending", "Ausstehend"],
-    ["pendingFunds", "Ausstehend Betrag"],
+    ["pendingFunds", "Ausstehender Betrag"],
     ["confirmed", "Bestätigt"],
     ["rejected", "Abgelehnt"],
     ["funds", "Einnahmen"]
