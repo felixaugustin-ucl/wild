@@ -13,7 +13,7 @@ export const defaultFaqs = [
   },
   {
     question: "Wer kommt sonst noch?",
-    answer: "Die Gästeliste wird veröffentlicht. Du kannst sie sehen, wenn du selbst angemeldet bist."
+    answer: "Sobald du bezahlt hast, wirst du einer WhatsApp-Gruppe hinzugefügt. Dort kannst du sehen, wer sonst noch teilnimmt."
   },
   {
     question: "Was, wenn sich etwas ändert?",
