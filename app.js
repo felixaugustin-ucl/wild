@@ -482,10 +482,10 @@ function updateAmountPointer() {
   ).join(", ")})`;
   amountInput.style.setProperty("--thumb-color", thumbColor);
   amountPointer.hidden = false;
-  const reactionIndex = amount < 17 ? 0
-    : amount < 24 ? 1
-      : amount < 31 ? 2
-        : amount < 38 ? 3
+  const reactionIndex = amount < 21 ? 0
+    : amount < 27 ? 1
+      : amount < 33 ? 2
+        : amount < 39 ? 3
           : amount < 45 ? 4
             : 5;
   amountReaction.textContent = paymentReactions[reactionIndex];
