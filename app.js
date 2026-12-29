@@ -20,6 +20,52 @@ const rifleBore = document.querySelector("#rifle-bore");
 const yearHeader = document.querySelector("#year-header");
 let liquidTransitionComplete = false;
 
+const playlistTrack = document.querySelector("#playlist-track");
+const playlistSlides = [...document.querySelectorAll(".playlist-slide")];
+const playlistDots = [...document.querySelectorAll(".playlist-dot")];
+let activePlaylist = 0;
+
+function setActivePlaylist(index, behavior = "smooth") {
+  if (!playlistTrack || !playlistSlides.length) return;
+  activePlaylist = Math.max(0, Math.min(playlistSlides.length - 1, index));
+  playlistTrack.scrollTo({
+    left: playlistSlides[activePlaylist].offsetLeft,
+    behavior
+  });
+  playlistDots.forEach((dot, dotIndex) => {
+    const active = dotIndex === activePlaylist;
+    dot.classList.toggle("active", active);
+    dot.setAttribute("aria-current", active ? "true" : "false");
+  });
+}
+
+playlistDots.forEach((dot, index) => {
+  dot.addEventListener("click", () => setActivePlaylist(index));
+});
+playlistTrack?.addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  setActivePlaylist(activePlaylist + (event.key === "ArrowRight" ? 1 : -1));
+});
+playlistTrack?.addEventListener("scroll", () => {
+  const index = playlistSlides.reduce((closest, slide, slideIndex) => {
+    const distance = Math.abs(slide.offsetLeft - playlistTrack.scrollLeft);
+    const closestDistance = Math.abs(
+      playlistSlides[closest].offsetLeft - playlistTrack.scrollLeft
+    );
+    return distance < closestDistance ? slideIndex : closest;
+  }, 0);
+  activePlaylist = index;
+  playlistDots.forEach((dot, dotIndex) => {
+    const active = dotIndex === activePlaylist;
+    dot.classList.toggle("active", active);
+    dot.setAttribute("aria-current", active ? "true" : "false");
+  });
+}, { passive: true });
+window.addEventListener("resize", () => setActivePlaylist(activePlaylist, "auto"), {
+  passive: true
+});
+
 if (rifleCanvas && rifleSection) {
   const renderer = new THREE.WebGLRenderer({
     canvas: rifleCanvas,
@@ -322,6 +368,30 @@ const updateScrollState = () => {
       const fadeOut = THREE.MathUtils.smoothstep(itemProgress, 0.84, 0.96);
       item.style.opacity = String(fadeIn * (1 - fadeOut));
       item.style.transform = `translate(-50%, -50%) translateY(${(1 - fadeIn) * 48 - fadeOut * 48}px)`;
+    });
+  }
+  const mediaSection = document.querySelector(".media-section");
+  const playlistStage = document.querySelector(".playlist-stage");
+  const instagramStage = document.querySelector(".instagram-section");
+  if (mediaSection && playlistStage && instagramStage) {
+    const mediaRect = mediaSection.getBoundingClientRect();
+    const mediaDistance = Math.max(1, mediaSection.offsetHeight - window.innerHeight);
+    const mediaProgress = Math.max(0, Math.min(1, -mediaRect.top / mediaDistance));
+    [playlistStage, instagramStage].forEach((stage, index) => {
+      const start = index / 2;
+      const end = (index + 1) / 2;
+      const stageProgress = Math.max(
+        0,
+        Math.min(1, (mediaProgress - start) / (end - start))
+      );
+      const fadeIn = THREE.MathUtils.smoothstep(stageProgress, 0.04, 0.16);
+      const fadeOut = THREE.MathUtils.smoothstep(stageProgress, 0.84, 0.96);
+      stage.style.opacity = String(fadeIn * (1 - fadeOut));
+      stage.style.visibility = stageProgress >= 1 || fadeIn * (1 - fadeOut) > .001
+        ? "visible"
+        : "hidden";
+      stage.style.transform = `translateY(${(1 - fadeIn) * 48 - fadeOut * 48}px)`;
+      stage.style.pointerEvents = fadeIn > 0 && fadeOut < .99 ? "auto" : "none";
     });
   }
 };
