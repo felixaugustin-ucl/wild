@@ -481,6 +481,12 @@ function showSignupStep(step) {
   } else {
     signupNext.textContent = "Weiter";
   }
+  if (step === 2) {
+    requestAnimationFrame(() => {
+      updateAmount();
+      requestAnimationFrame(updateAmountPointer);
+    });
+  }
 }
 
 function resetSignupForm() {
@@ -545,6 +551,10 @@ const paymentReactions = [
 
 function updateAmountPointer() {
   if (!amountInput || !amountPointer) return;
+  if (!amountInput.offsetWidth) {
+    requestAnimationFrame(updateAmountPointer);
+    return;
+  }
   const amount = Number(amountInput.value);
   const progress = (amount - Number(amountInput.min)) / (Number(amountInput.max) - Number(amountInput.min));
   const thumbStops = [
@@ -588,13 +598,17 @@ function updateAmount() {
 
 amountInput.addEventListener("input", updateAmount);
 amountInput.addEventListener("change", updateAmount);
+amountInput.addEventListener("pointerdown", updateAmount);
+window.addEventListener("resize", updateAmountPointer, { passive: true });
 
 copyValues.forEach((button) => button.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(button.dataset.copy);
     button.classList.add("copied");
+    button.textContent = "Kopiert!";
     window.setTimeout(() => {
       button.classList.remove("copied");
+      button.innerHTML = "<span aria-hidden=\"true\">⧉</span>";
     }, 1800);
   } catch {
     const textarea = document.createElement("textarea");
@@ -606,6 +620,13 @@ copyValues.forEach((button) => button.addEventListener("click", async () => {
     const copied = document.execCommand("copy");
     textarea.remove();
     button.classList.toggle("copied", copied);
+    if (copied) {
+      button.textContent = "Kopiert!";
+      window.setTimeout(() => {
+        button.classList.remove("copied");
+        button.innerHTML = "<span aria-hidden=\"true\">⧉</span>";
+      }, 1800);
+    }
   }
 }));
 

@@ -916,7 +916,7 @@ body.is-hero-glitch-quiet .year-header::after {
 .amount-slider {
   position: relative;
   min-width: 0;
-  padding-top: 46px;
+  padding-top: 52px;
 }
 
 .amount-control input {
@@ -924,9 +924,13 @@ body.is-hero-glitch-quiet .year-header::after {
   accent-color: var(--dialog-text);
   appearance: none;
   height: 6px;
+  box-sizing: content-box;
+  margin: -10px 0;
+  padding: 10px 0;
   border-radius: 999px;
   background: rgb(255 255 255 / 24%);
   cursor: pointer;
+  touch-action: none;
 }
 
 .amount-scale {
@@ -940,8 +944,8 @@ body.is-hero-glitch-quiet .year-header::after {
 }
 
 .amount-control input::-webkit-slider-thumb {
-  width: 16px;
-  height: 16px;
+  width: 22px;
+  height: 22px;
   appearance: none;
   border: 2px solid #111;
   border-radius: 50%;
@@ -950,8 +954,8 @@ body.is-hero-glitch-quiet .year-header::after {
 }
 
 .amount-control input::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 20px;
+  height: 20px;
   border: 2px solid #111;
   border-radius: 50%;
   background: #fff;
@@ -986,9 +990,10 @@ body.is-hero-glitch-quiet .year-header::after {
   text-align: left;
   transform: translateX(-50%);
   opacity: 0;
+  pointer-events: none;
   transition:
     opacity 120ms ease,
-    left 260ms cubic-bezier(0.2, 1.35, 0.4, 1);
+    left 80ms linear;
 }
 
 .amount-pointer span {
@@ -1003,7 +1008,8 @@ body.is-hero-glitch-quiet .year-header::after {
 }
 
 .amount-slider:hover .amount-pointer,
-.amount-slider:focus-within .amount-pointer {
+.amount-slider:focus-within .amount-pointer,
+.signup-step.active[data-step="2"] .amount-pointer {
   opacity: 1;
 }
 
@@ -1016,7 +1022,7 @@ body.is-hero-glitch-quiet .year-header::after {
   height: 7px;
   background: #fff;
   transform: translateX(-50%) rotate(45deg);
-  transition: left 260ms cubic-bezier(0.2, 1.35, 0.4, 1);
+  transition: left 80ms linear;
 }
 
 .visually-hidden {
@@ -1162,7 +1168,11 @@ body.is-hero-glitch-quiet .year-header::after {
 }
 
 .copy-value.copied {
+  width: auto;
+  min-width: 52px;
+  padding: 0 6px;
   color: #7ee787;
+  font-size: 10px;
 }
 
 .payment-note {
