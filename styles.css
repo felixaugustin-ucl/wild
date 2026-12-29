@@ -1078,8 +1078,7 @@ body.is-hero-glitch-quiet .year-header::after {
   margin-top: 18px;
 }
 
-.payment-method,
-.copy-transfer {
+.payment-method {
   min-height: 44px;
   display: grid;
   place-items: center;
@@ -1095,13 +1094,13 @@ body.is-hero-glitch-quiet .year-header::after {
   text-decoration: none;
 }
 
-.payment-method:hover,
-.copy-transfer:hover {
+.payment-method:hover {
   color: var(--dialog);
   background: var(--dialog-text);
 }
 
 .bank-transfer {
+  text-align: left;
   margin-top: 18px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
@@ -1119,17 +1118,36 @@ body.is-hero-glitch-quiet .year-header::after {
 
 .bank-transfer dl div {
   display: grid;
-  grid-template-columns: 78px 1fr;
-  gap: 10px;
+  grid-template-columns: 9ch minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
 }
 
 .bank-transfer dt {
+  text-align: left;
   color: rgb(255 255 255 / 52%);
 }
 
 .bank-transfer dd {
   margin: 0;
+  text-align: left;
   overflow-wrap: anywhere;
+}
+
+.copy-value {
+  padding: 2px 6px;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 999px;
+  color: var(--dialog-text);
+  background: transparent;
+  cursor: pointer;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 10px;
+}
+
+.copy-value:hover {
+  color: var(--dialog);
+  background: var(--dialog-text);
 }
 
 .payment-note {
@@ -1276,6 +1294,15 @@ body.is-hero-glitch-quiet .year-header::after {
 }
 
 @media (max-width: 480px) {
+  .bank-transfer dl div {
+    grid-template-columns: 8ch minmax(0, 1fr);
+  }
+
+  .copy-value {
+    grid-column: 2;
+    width: fit-content;
+  }
+
   .phone-fields {
     grid-template-columns: 112px minmax(0, 1fr);
   }

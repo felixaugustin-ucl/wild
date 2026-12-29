@@ -454,16 +454,11 @@ const paymentTotal = document.querySelector("#payment-total");
 const revolutPayment = document.querySelector("#revolut-payment");
 const cardPayment = document.querySelector("#card-payment");
 const paypalPayment = document.querySelector("#paypal-payment");
-const copyTransfer = document.querySelector("#copy-transfer");
+const copyValues = [...document.querySelectorAll(".copy-value")];
 const confirmationPending = document.querySelector("#confirmation-pending");
 const confirmationConfirmed = document.querySelector("#confirmation-confirmed");
 const signupNext = document.querySelector("#signup-next");
 let paymentUrl = "https://revolut.me/felix_augustin";
-const transferDetails = `Felix Augustin
-DE86 1001 0178 0592 3729 73
-REVODEB2
-Revolut Bank UAB, Zweigniederlassung Deutschland
-Signature Linden Palais, Unter den Linden 40, 10117 Berlin, Germany`;
 
 const slotDescriptions = {
   "21:30": "Ab 21:30 Uhr geht’s los."
@@ -594,27 +589,25 @@ function updateAmount() {
 amountInput.addEventListener("input", updateAmount);
 amountInput.addEventListener("change", updateAmount);
 
-copyTransfer.addEventListener("click", async () => {
+copyValues.forEach((button) => button.addEventListener("click", async () => {
   try {
-    await navigator.clipboard.writeText(transferDetails);
-    copyTransfer.textContent = "Überweisungsdaten kopiert";
+    await navigator.clipboard.writeText(button.dataset.copy);
+    button.textContent = "Kopiert";
     window.setTimeout(() => {
-      copyTransfer.textContent = "Überweisungsdaten kopieren";
+      button.textContent = "Kopieren";
     }, 1800);
   } catch {
     const textarea = document.createElement("textarea");
-    textarea.value = transferDetails;
+    textarea.value = button.dataset.copy;
     textarea.style.position = "fixed";
     textarea.style.opacity = "0";
     document.body.append(textarea);
     textarea.select();
     const copied = document.execCommand("copy");
     textarea.remove();
-    copyTransfer.textContent = copied
-      ? "Überweisungsdaten kopiert"
-      : "Kopieren nicht möglich";
+    button.textContent = copied ? "Kopiert" : "Fehler";
   }
-});
+}));
 
 let savedRegistrationId = null;
 
