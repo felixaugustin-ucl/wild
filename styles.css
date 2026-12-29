@@ -1073,6 +1073,10 @@ body.is-hero-glitch-quiet .year-header::after {
   line-height: 1.5;
 }
 
+.confirmation-pending {
+  padding-top: 26px;
+}
+
 .payment-methods {
   display: grid;
   gap: 10px;
