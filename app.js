@@ -592,9 +592,9 @@ amountInput.addEventListener("change", updateAmount);
 copyValues.forEach((button) => button.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(button.dataset.copy);
-    button.textContent = "Kopiert";
+    button.classList.add("copied");
     window.setTimeout(() => {
-      button.textContent = "Kopieren";
+      button.classList.remove("copied");
     }, 1800);
   } catch {
     const textarea = document.createElement("textarea");
@@ -605,7 +605,7 @@ copyValues.forEach((button) => button.addEventListener("click", async () => {
     textarea.select();
     const copied = document.execCommand("copy");
     textarea.remove();
-    button.textContent = copied ? "Kopiert" : "Fehler";
+    button.classList.toggle("copied", copied);
   }
 }));
 
