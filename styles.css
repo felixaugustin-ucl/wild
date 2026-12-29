@@ -1072,6 +1072,71 @@ body.is-hero-glitch-quiet .year-header::after {
   line-height: 1.5;
 }
 
+.payment-methods {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.payment-method,
+.copy-transfer {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 10px 16px;
+  border: 1px solid var(--dialog-text);
+  border-radius: 999px;
+  color: var(--dialog-text);
+  background: transparent;
+  cursor: pointer;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.payment-method:hover,
+.copy-transfer:hover {
+  color: var(--dialog);
+  background: var(--dialog-text);
+}
+
+.bank-transfer {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.bank-transfer > p {
+  margin: 0;
+}
+
+.bank-transfer dl {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.bank-transfer dl div {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 10px;
+}
+
+.bank-transfer dt {
+  color: rgb(255 255 255 / 52%);
+}
+
+.bank-transfer dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.payment-note {
+  color: rgb(255 255 255 / 62%);
+  font-size: 12px;
+}
+
 .confirmation-label {
   margin: 0 0 8px;
   font-size: 22px;

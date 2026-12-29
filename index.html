@@ -15,8 +15,8 @@
     <meta property="og:video" content="https://wild.felix-augustin-25.workers.dev/wild.mp4">
     <meta property="og:video:secure_url" content="https://wild.felix-augustin-25.workers.dev/wild.mp4">
     <meta property="og:video:type" content="video/mp4">
-    <link rel="stylesheet" href="styles.css?v=121">
-    <script type="module" src="app.js?v=183"></script>
+    <link rel="stylesheet" href="styles.css?v=122">
+    <script type="module" src="app.js?v=184"></script>
   </head>
   <body>
     <main class="start-page">
@@ -181,7 +181,7 @@
               <div class="amount-control">
                 <div class="amount-slider">
                   <label class="visually-hidden" for="amount">Dein Betrag</label>
-                  <input id="amount" name="amount" type="range" min="15" max="50" step="1" value="20">
+                  <input id="amount" name="amount" type="range" min="15" max="50" step="1" value="30">
                   <div class="amount-scale" aria-hidden="true">
                     <span>15 €</span>
                     <span>50 €</span>
@@ -197,8 +197,25 @@
         </div>
         <div class="signup-step" data-step="3">
           <div class="confirmation confirmation-pending" id="confirmation-pending" hidden>
-            <p class="confirmation-label">Bestätigung ausstehend</p>
-            <p>Wir senden dir eine Nachricht, wenn deine Überweisung angekommen ist.</p>
+            <p class="confirmation-label">Zahlungsmethode wählen</p>
+            <p>Deine Anmeldung ist gespeichert. Bezahle <strong id="payment-total">30,00 €</strong> mit einer der folgenden Optionen.</p>
+            <div class="payment-methods">
+              <a class="payment-method" id="revolut-payment" href="https://revolut.me/felix_augustin" target="_blank" rel="noreferrer">Revolut</a>
+              <a class="payment-method" id="card-payment" href="https://revolut.me/felix_augustin" target="_blank" rel="noreferrer">Karte / Apple Pay</a>
+              <a class="payment-method" id="paypal-payment" href="https://paypal.me/FelixAugustin295/30EUR" target="_blank" rel="noreferrer">PayPal</a>
+            </div>
+            <div class="bank-transfer">
+              <p><strong>Überweisung</strong></p>
+              <dl>
+                <div><dt>Empfänger</dt><dd>Felix Augustin</dd></div>
+                <div><dt>IBAN</dt><dd>DE86 1001 0178 0592 3729 73</dd></div>
+                <div><dt>BIC</dt><dd>REVODEB2</dd></div>
+                <div><dt>Bank</dt><dd>Revolut Bank UAB, Zweigniederlassung Deutschland</dd></div>
+                <div><dt>Adresse</dt><dd>Signature Linden Palais, Unter den Linden 40, 10117 Berlin, Germany</dd></div>
+              </dl>
+              <button class="copy-transfer" id="copy-transfer" type="button">Überweisungsdaten kopieren</button>
+            </div>
+            <p class="payment-note">Wir bestätigen deine Anmeldung, sobald die Zahlung eingegangen ist.</p>
           </div>
           <div class="confirmation confirmation-confirmed" id="confirmation-confirmed" hidden>
             <p class="confirmation-label">Bestätigt</p>

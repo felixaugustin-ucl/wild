@@ -450,10 +450,20 @@ const amountReaction = document.querySelector("#amount-reaction");
 const slotDescription = document.querySelector("#slot-description");
 const subtotal = document.querySelector("#subtotal");
 const paymentAmount = document.querySelector("#payment-amount");
+const paymentTotal = document.querySelector("#payment-total");
+const revolutPayment = document.querySelector("#revolut-payment");
+const cardPayment = document.querySelector("#card-payment");
+const paypalPayment = document.querySelector("#paypal-payment");
+const copyTransfer = document.querySelector("#copy-transfer");
 const confirmationPending = document.querySelector("#confirmation-pending");
 const confirmationConfirmed = document.querySelector("#confirmation-confirmed");
 const signupNext = document.querySelector("#signup-next");
 let paymentUrl = "https://revolut.me/felix_augustin";
+const transferDetails = `Felix Augustin
+DE86 1001 0178 0592 3729 73
+REVODEB2
+Revolut Bank UAB, Zweigniederlassung Deutschland
+Signature Linden Palais, Unter den Linden 40, 10117 Berlin, Germany`;
 
 const slotDescriptions = {
   "21:30": "Ab 21:30 Uhr geht’s los."
@@ -496,7 +506,7 @@ function resetSignupForm() {
     amountPointer.hidden = true;
     amountPointer.style.left = "50%";
   }
-  if (amountInput) amountInput.value = "20";
+  if (amountInput) amountInput.value = "30";
   updateSlot();
 }
 
@@ -504,7 +514,7 @@ function updateSlot() {
   const selectedSlot = document.querySelector('input[name="slot"]:checked')?.value;
   const isPaidSlot = selectedSlot === "21:30";
   if (slotDescription) slotDescription.textContent = slotDescriptions[selectedSlot] || "";
-  subtotal.textContent = isPaidSlot ? "20,00 €" : "0,00 €";
+  subtotal.textContent = isPaidSlot ? "30,00 €" : "0,00 €";
   paymentAmount.hidden = !isPaidSlot;
   if (amountInput) amountInput.disabled = !isPaidSlot;
   if (isPaidSlot && amountInput) {
@@ -518,10 +528,15 @@ function updatePaymentLink() {
   const values = new FormData(joinForm);
   const firstName = String(values.get("firstName") || "").trim();
   const lastName = String(values.get("lastName") || "").trim();
-  const amount = amountInput ? Number(amountInput.value) : 20;
+  const amount = amountInput ? Number(amountInput.value) : 30;
   const note = [firstName, lastName].filter(Boolean).join(" ");
   const encodedNote = encodeURIComponent(note);
   paymentUrl = `https://revolut.me/felix_augustin?amount=${Math.round(amount * 100)}&currency=EUR&note=${encodedNote}`;
+  const paypalUrl = `https://paypal.me/FelixAugustin295/${amount}EUR`;
+  revolutPayment.href = paymentUrl;
+  cardPayment.href = paymentUrl;
+  paypalPayment.href = paypalUrl;
+  paymentTotal.textContent = `${amount.toFixed(2).replace(".", ",")} €`;
 }
 
 const paymentReactions = [
@@ -579,6 +594,28 @@ function updateAmount() {
 amountInput.addEventListener("input", updateAmount);
 amountInput.addEventListener("change", updateAmount);
 
+copyTransfer.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(transferDetails);
+    copyTransfer.textContent = "Überweisungsdaten kopiert";
+    window.setTimeout(() => {
+      copyTransfer.textContent = "Überweisungsdaten kopieren";
+    }, 1800);
+  } catch {
+    const textarea = document.createElement("textarea");
+    textarea.value = transferDetails;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.append(textarea);
+    textarea.select();
+    const copied = document.execCommand("copy");
+    textarea.remove();
+    copyTransfer.textContent = copied
+      ? "Überweisungsdaten kopiert"
+      : "Kopieren nicht möglich";
+  }
+});
+
 let savedRegistrationId = null;
 
 async function saveRegistration() {
@@ -627,13 +664,9 @@ joinForm.addEventListener("submit", async (event) => {
   }
 
   if (signupStep === 2) {
-    const selectedSlot = document.querySelector('input[name="slot"]:checked')?.value;
     signupNext.disabled = true;
     try {
       await saveRegistration();
-      if (selectedSlot === "21:30") {
-        window.open(paymentUrl, "_blank", "noopener,noreferrer");
-      }
       showSignupStep(3);
     } catch (error) {
       formStatus.textContent = error.message;
