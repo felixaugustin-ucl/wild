@@ -11,9 +11,10 @@ const fixedExpenseForm = document.querySelector("#fixed-expense-form");
 const fixedExpenseName = document.querySelector("#fixed-expense-name");
 const fixedExpenseAmount = document.querySelector("#fixed-expense-amount");
 const fixedExpenseList = document.querySelector("#fixed-expense-list");
+const fixedExpenseStatus = document.querySelector("#fixed-expense-status");
+const fixedExpenseRetry = document.querySelector("#fixed-expense-retry");
 const sessionKey = "wild-calculation-access";
 const passwordKey = "wild-calculation-password";
-const fixedExpensesKey = "wild-fixed-expenses-v2";
 const passwordHash = "bc105b6a1dfce9b5ad6a2e9b9f9dad98888a6f0e6bff7d64bee58eb3d59d1279";
 const calculationConfig = window.wildCalculationConfig;
 
@@ -24,19 +25,14 @@ const constants = {
   pendingGuests: 0,
   pendingIncome: 0,
   pendingFoodGuests: 0,
-  fixedExpenses: [
-    { id: "condiments", name: "Condiments-Paket", note: "Bacon, Schnittlauch, Salsa & Rotkohl", amount: 20, included: true },
-    { id: "torches", name: "Fackeln", note: "Bereits ausgegeben", amount: 22, included: true },
-    { id: "spirits", name: "Grey Goose + Kahlúa", note: "Bereits gekauft", amount: 70, included: true },
-    { id: "charcoal", name: "Grillkohle", note: "Noch zu kaufen", amount: 15, included: false },
-    { id: "sound", name: "Musikanlage", note: "1 Nacht", amount: 70, included: false },
-    { id: "champagne", name: "Champagner", note: "Optional", amount: 80, included: false },
-    { id: "gin", name: "Zwei Gin-Flaschen", note: "Optional", amount: 35, included: false },
-    { id: "osborne", name: "Osborne zusätzlich", note: "Optional", amount: 18, included: false }
-  ],
   bidWeights: []
 };
-let fixedExpenses = loadFixedExpenses();
+let fixedExpenses = [];
+let fixedExpensesVersion = null;
+let fixedExpensesDirty = false;
+let fixedExpensesSaving = false;
+let fixedExpensesConflict = false;
+let fixedExpensesSaveTimer;
 let registrationPassword = sessionStorage.getItem(passwordKey) || "";
 
 const euro = new Intl.NumberFormat("de-DE", {
@@ -72,49 +68,62 @@ function selectedFixedCosts() {
   );
 }
 
-function loadFixedExpenses() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(fixedExpensesKey) || "null");
-    if (Array.isArray(saved)) {
-      return saved.filter((expense) =>
-        typeof expense.id === "string" &&
-        typeof expense.name === "string" &&
-        Number.isFinite(Number(expense.amount))
-      ).map((expense) => ({
-        id: expense.id,
-        name: expense.name.trim() || "Fixkosten",
-        note: String(expense.note || ""),
-        amount: Math.max(0, Number(expense.amount) || 0),
-        included: expense.included !== false
-      }));
-    }
-  } catch {
-    // Fall back to the default list when local data is invalid.
-  }
-  try {
-    const overrides = JSON.parse(localStorage.getItem("wild-fixed-expense-overrides") || "{}");
-    const custom = JSON.parse(localStorage.getItem("wild-custom-fixed-expenses") || "[]");
-    const migratedDefaults = constants.fixedExpenses.map((expense) => ({
-      ...expense,
-      ...(overrides[expense.id] || {})
-    }));
-    const migratedCustom = Array.isArray(custom) ? custom
-      .filter((expense) => typeof expense.name === "string" && Number.isFinite(Number(expense.amount)))
-      .map((expense) => ({
-        id: newFixedExpenseId(),
-        name: expense.name,
-        note: "",
-        amount: Math.max(0, Number(expense.amount) || 0),
-        included: true
-      })) : [];
-    return [...migratedDefaults, ...migratedCustom];
-  } catch {
-    return constants.fixedExpenses.map((expense) => ({ ...expense }));
-  }
+async function loadFixedExpenses() {
+  const response = await fetch("/api/analytics/fixed-expenses", {
+    headers: { "x-analytics-password": registrationPassword }
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || "Fixkosten konnten nicht geladen werden.");
+  fixedExpenses = payload.expenses;
+  fixedExpensesVersion = payload.version;
+  fixedExpensesDirty = false;
+  fixedExpensesConflict = false;
+  fixedExpenseStatus.textContent = "";
+  fixedExpenseRetry.hidden = true;
+  renderFixedExpenses();
+  update();
 }
 
 function persistFixedExpenses() {
-  localStorage.setItem(fixedExpensesKey, JSON.stringify(fixedExpenses));
+  fixedExpensesDirty = true;
+  if (fixedExpensesConflict) return;
+  fixedExpenseStatus.hidden = false;
+  fixedExpenseStatus.textContent = "Fixkosten werden gespeichert …";
+  fixedExpenseRetry.hidden = true;
+  clearTimeout(fixedExpensesSaveTimer);
+  fixedExpensesSaveTimer = setTimeout(saveFixedExpenses, 500);
+}
+
+async function saveFixedExpenses() {
+  if (fixedExpensesSaving || !fixedExpensesDirty || fixedExpensesConflict) return;
+  fixedExpensesSaving = true;
+  try {
+    while (fixedExpensesDirty) {
+      fixedExpensesDirty = false;
+      const response = await fetch("/api/analytics/fixed-expenses", {
+        method: "PUT",
+        headers: {
+          "content-type": "application/json",
+          "x-analytics-password": registrationPassword
+        },
+        body: JSON.stringify({ expenses: fixedExpenses, version: fixedExpensesVersion })
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        fixedExpensesConflict = response.status === 409;
+        throw new Error(payload.error || "Fixkosten konnten nicht gespeichert werden.");
+      }
+      fixedExpensesVersion = payload.version;
+    }
+    fixedExpenseStatus.textContent = "Fixkosten gespeichert.";
+  } catch (error) {
+    fixedExpensesDirty = true;
+    fixedExpenseStatus.hidden = false;
+    fixedExpenseStatus.textContent = `Nicht gespeichert: ${error.message}`;
+    fixedExpenseRetry.hidden = fixedExpensesConflict;
+  } finally {
+    fixedExpensesSaving = false;
+  }
 }
 
 function newFixedExpenseId() {
@@ -425,7 +434,7 @@ function renderCostBreakdown() {
 
   bill.items.forEach((item) => {
     const grossAmount = item.netAmount * totals.gross / totals.net;
-    addRow(item.name, foodGuests ? grossAmount / foodGuests : null, drinkHeading);
+    addRow(`${item.name} · Gesamtmenge`, foodGuests ? grossAmount / foodGuests : null, drinkHeading);
   });
   calculationConfig.beverages.forEach((item) =>
     addRow(`${item.name} · ${item.label}`, item.quantityPerGuest * item.unitPrice, note)
@@ -531,15 +540,18 @@ async function loadRegistrations() {
   update();
 }
 
-function unlock(reloadRegistrations = true) {
+async function unlock(reloadData = true) {
+  if (reloadData) {
+    try {
+      await Promise.all([loadRegistrations(), loadFixedExpenses()]);
+    } catch (error) {
+      loginStatus.textContent = error.message;
+      return;
+    }
+  }
   loginPanel.hidden = true;
   calculator.hidden = false;
   sessionStorage.setItem(sessionKey, "true");
-  if (reloadRegistrations) {
-    loadRegistrations().catch((error) => {
-      document.querySelector("#registration-sync-status").textContent = error.message;
-    });
-  }
 }
 
 loginForm.addEventListener("submit", async (event) => {
@@ -555,7 +567,7 @@ loginForm.addEventListener("submit", async (event) => {
   sessionStorage.setItem(passwordKey, registrationPassword);
   loginStatus.textContent = "Anmeldungen laden …";
   try {
-    await loadRegistrations();
+    await Promise.all([loadRegistrations(), loadFixedExpenses()]);
   } catch (error) {
     sessionStorage.removeItem(passwordKey);
     registrationPassword = "";
@@ -568,6 +580,11 @@ loginForm.addEventListener("submit", async (event) => {
 });
 
 logoutButton.addEventListener("click", () => {
+  if (fixedExpensesDirty || fixedExpensesSaving) {
+    fixedExpenseStatus.hidden = false;
+    fixedExpenseStatus.textContent = "Fixkosten sind noch nicht gespeichert.";
+    return;
+  }
   sessionStorage.removeItem(sessionKey);
   sessionStorage.removeItem(passwordKey);
   registrationPassword = "";
@@ -577,8 +594,13 @@ logoutButton.addEventListener("click", () => {
   passwordInput.focus();
 });
 
+window.addEventListener("beforeunload", (event) => {
+  if (fixedExpensesDirty || fixedExpensesSaving) event.preventDefault();
+});
+
 participantSlider.addEventListener("input", update);
 pendingToggle.addEventListener("change", update);
+fixedExpenseRetry.addEventListener("click", saveFixedExpenses);
 fixedExpenseForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const name = fixedExpenseName.value.trim();
@@ -598,8 +620,6 @@ fixedExpenseForm.addEventListener("submit", (event) => {
   fixedExpenseName.focus();
   update();
 });
-renderFixedExpenses();
-
 if (sessionStorage.getItem(sessionKey) === "true" && registrationPassword) {
   unlock();
 }

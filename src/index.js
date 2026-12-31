@@ -8,6 +8,7 @@ import * as templates from "../functions/api/admin/templates.js";
 import * as deletion from "../functions/api/admin/delete.js";
 import * as faqs from "../functions/api/faqs.js";
 import * as analyticsRegistrations from "../functions/api/analytics/registrations.js";
+import * as analyticsFixedExpenses from "../functions/api/analytics/fixed-expenses.js";
 
 export default {
   async fetch(request, env, ctx) {
@@ -41,6 +42,16 @@ export default {
         });
       }
       return analyticsRegistrations.onRequestGet({ request, env, ctx, params: {} });
+    }
+
+    if (url.pathname === "/api/analytics/fixed-expenses") {
+      const context = { request, env, ctx, params: {} };
+      if (request.method === "GET") return analyticsFixedExpenses.onRequestGet(context);
+      if (request.method === "PUT") return analyticsFixedExpenses.onRequestPut(context);
+      return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), {
+        status: 405,
+        headers: { "content-type": "application/json" }
+      });
     }
 
     if (url.pathname === "/api/admin/faqs") {

@@ -1,4 +1,4 @@
-function json(body, status = 200) {
+export function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -17,12 +17,16 @@ function constantTimeMatch(a, b) {
   return result === 0;
 }
 
+export function isAnalyticsAuthorized(context) {
+  const configured = context.env.ANALYTICS_PASSWORD || "celestial2027";
+  const password = context.request.headers.get("x-analytics-password") || "";
+  return constantTimeMatch(password, configured);
+}
+
 export async function onRequestGet(context) {
   if (!context.env.DB) return json({ ok: false, error: "Database not configured" }, 503);
 
-  const configured = context.env.ANALYTICS_PASSWORD || "celestial2027";
-  const password = context.request.headers.get("x-analytics-password") || "";
-  if (!constantTimeMatch(password, configured)) {
+  if (!isAnalyticsAuthorized(context)) {
     return json({ ok: false, error: "Unauthorized" }, 401);
   }
 

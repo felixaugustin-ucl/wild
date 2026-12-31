@@ -7,6 +7,7 @@ mkdir -p dist
 find . -mindepth 1 -maxdepth 1 \
   ! -name .git \
   ! -name .github \
+  ! -name .wrangler \
   ! -name dist \
   ! -name node_modules \
   ! -name .env \

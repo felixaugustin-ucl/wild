@@ -12,3 +12,14 @@ CREATE TABLE IF NOT EXISTS registrations (
 
 CREATE INDEX IF NOT EXISTS registrations_status_idx
   ON registrations(status);
+
+CREATE TABLE IF NOT EXISTS analytics_fixed_expenses (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  expenses TEXT NOT NULL,
+  version INTEGER NOT NULL
+);
+
+INSERT OR IGNORE INTO analytics_fixed_expenses (id, expenses, version) VALUES (1,
+  '[{"id":"condiments","name":"Condiments-Paket","note":"Bacon, Schnittlauch, Salsa & Rotkohl","amount":15,"included":true},{"id":"torches","name":"Fackeln","note":"Bereits ausgegeben","amount":22,"included":true},{"id":"ice","name":"Eis","note":"","amount":35,"included":true},{"id":"lamp-oil","name":"Lampenöl","note":"","amount":17,"included":true},{"id":"garnishes","name":"Zitronen, Garnishes","note":"","amount":15,"included":true},{"id":"pizza","name":"Pizza","note":"","amount":60,"included":true}]',
+  1
+);

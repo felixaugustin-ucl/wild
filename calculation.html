@@ -152,6 +152,8 @@
                 <span id="food-bill-vat">—</span> MwSt. = <span id="food-bill-gross">—</span> brutto.
                 Die Rechnung wird auf <span id="food-bill-guest-count">—</span> bestätigte und offene
                 19:30-Anmeldungen verteilt; der ausgegebene Gesamtbetrag bleibt unverändert.
+                Die Mengen in den Zeilen sind die insgesamt gekauften Mengen; die Beträge daneben
+                sind jeweils der Anteil pro 19:30-Gast.
                 Getränke gelten für Gäste beider Slots. Das Condiments-Paket bleibt in den Fixkosten;
                 Bacon und Rotkohl stehen auch auf der Rechnung.
               </p>
@@ -161,9 +163,11 @@
           <section class="fixed-expenses" aria-labelledby="fixed-expenses-title">
             <div class="subsection-heading">
               <h3 id="fixed-expenses-title">Fixkosten gesamt</h3>
-              <strong id="fixed-expense-total">112,00 €</strong>
+              <strong id="fixed-expense-total">—</strong>
             </div>
             <div id="fixed-expense-list" class="fixed-expense-list" aria-live="polite"></div>
+            <p class="form-status" id="fixed-expense-status" aria-live="polite" hidden></p>
+            <button type="button" class="text-button" id="fixed-expense-retry" hidden>Erneut speichern</button>
             <form id="fixed-expense-form" class="fixed-expense-form">
               <label>
                 <span>Bezeichnung</span>
@@ -210,14 +214,14 @@
             <summary>Bereits eingerechnet</summary>
             <div class="details-content">
               <p><span>Bestätigte Beiträge</span><strong id="details-confirmed-income">—</strong></p>
-              <p><span>Gewählte Fixkosten</span><strong id="details-fixed-costs">112,00 €</strong></p>
+              <p><span>Gewählte Fixkosten</span><strong id="details-fixed-costs">—</strong></p>
               <p class="details-note">Kostendeckung gilt bei einem Ergebnis zwischen −10 € und +10 €.</p>
             </div>
           </details>
           <section class="shopping-list" aria-labelledby="shopping-list-title">
             <div class="subsection-heading">
               <div>
-                <h3 id="shopping-list-title">Einkaufsliste</h3>
+                <h3 id="shopping-list-title">Allowance</h3>
                 <p id="shopping-list-guests">Für — Gäste aufrunden</p>
               </div>
               <span class="shopping-badge">Getränke</span>
@@ -229,7 +233,7 @@
       </section>
     </main>
     <script src="/calculation-config.js?v=1"></script>
-    <script src="/calculation-fixed-costs.js?v=2"></script>
+    <script src="/calculation-fixed-costs.js?v=3"></script>
     <script type="module" src="/header-logo.js?v=1"></script>
   </body>
 </html>
