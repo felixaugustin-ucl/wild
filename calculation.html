@@ -135,35 +135,25 @@
               <h2>Fixkosten</h2>
               <p class="fixed-cost-explanation">
                 Fixkosten fallen unabhängig von der Teilnehmerzahl an und müssen zuerst gedeckt werden.
-                Pro zusätzlichem 19:30-Gast entstehen theoretisch 3,195 € Essenskosten und 5,720 € Getränkekosten.
-                Die Einkaufsliste zeigt daneben die auf ganze Packungen aufgerundete Menge. Vom aktuellen erwarteten Beitrag
-                bleiben daher im Mittel <span id="expected-contribution">—</span> Deckungsbeitrag für die Fixkosten; der Break-even ist erreicht,
-                wenn diese Deckungsbeiträge die ausgewählten Fixkosten tragen.
+                Die bereits gekaufte METRO-Rechnung wird auf die 19:30-Anmeldungen verteilt.
+                Für jeden zusätzlichen Gast entstehen Getränkekosten. Vom aktuellen erwarteten Beitrag
+                bleiben im Mittel <span id="expected-contribution">—</span> Deckungsbeitrag für die ausgewählten Fixkosten und das Essen.
               </p>
             </div>
           </div>
 
           <details class="variable-cost-details">
-            <summary id="variable-cost-summary">Variable Kosten · Essen 3,195 € + Getränke 5,720 € pro 19:30-Gast</summary>
+            <summary id="variable-cost-summary">Kosten für Essen und Getränke</summary>
             <div class="details-content variable-cost-list">
-              <p class="variable-cost-heading"><span>Essen · pro 19:30-Gast</span><strong>3,195 €</strong></p>
-              <p><span>Hähnchen</span><strong>2,250 €</strong></p>
-              <p><span>Kartoffeln</span><strong>0,300 €</strong></p>
-              <p><span>Sour Cream</span><strong>0,225 €</strong></p>
-              <p><span>Butter</span><strong>0,120 €</strong></p>
-              <p><span>Tacos</span><strong>0,300 €</strong></p>
-              <p class="variable-cost-heading"><span>Getränke · pro Gast</span><strong>5,720 €</strong></p>
-              <p><span>Bier · 70 % × 1,5 l</span><strong>3,150 €</strong></p>
-              <p><span>Wein · 55 % × 0,3 l</span><strong>1,320 €</strong></p>
-              <p><span>Cola, Tonic & Sprite · je 0,25 l</span><strong>1,250 €</strong></p>
+              <p class="variable-cost-heading"><span>Essen · pro 19:30-Gast</span><strong id="food-cost-per-guest">—</strong></p>
+              <p class="variable-cost-heading" id="drink-cost-heading"><span>Getränke · pro Gast</span><strong id="drink-cost-per-guest">—</strong></p>
               <p class="details-note">
-                Konservative Schätzung für die ganze Nacht. Essenskosten gelten nur für 19:30-Gäste,
-                Getränkekosten für Gäste beider Slots.
-                Das sind theoretische Durchschnittskosten. Die Einkaufsliste zeigt den theoretischen Bedarf
-                und daneben die auf ganze Packungen aufgerundete reale Menge.
-                Soda ist aus den variablen Kosten entfernt.
-                Bacon, Schnittlauch, Salsa und Rotkohl sind als 20-€-Condiments-Paket in den Fixkosten enthalten.
-                Spirituosen sind ebenfalls nicht eingerechnet.
+                METRO-Rechnung vom 29.12.2026: <span id="food-bill-net">—</span> netto +
+                <span id="food-bill-vat">—</span> MwSt. = <span id="food-bill-gross">—</span> brutto.
+                Die Rechnung wird auf <span id="food-bill-guest-count">—</span> bestätigte und offene
+                19:30-Anmeldungen verteilt; der ausgegebene Gesamtbetrag bleibt unverändert.
+                Getränke gelten für Gäste beider Slots. Das Condiments-Paket bleibt in den Fixkosten;
+                Bacon und Rotkohl stehen auch auf der Rechnung.
               </p>
             </div>
           </details>
@@ -230,7 +220,7 @@
                 <h3 id="shopping-list-title">Einkaufsliste</h3>
                 <p id="shopping-list-guests">Für — Gäste aufrunden</p>
               </div>
-              <span class="shopping-badge">Packungen aufgerundet</span>
+              <span class="shopping-badge">Getränke</span>
             </div>
             <div class="shopping-grid" id="shopping-list"></div>
           </section>
@@ -238,7 +228,8 @@
 
       </section>
     </main>
-    <script src="/calculation-fixed-costs.js"></script>
+    <script src="/calculation-config.js?v=1"></script>
+    <script src="/calculation-fixed-costs.js?v=2"></script>
     <script type="module" src="/header-logo.js?v=1"></script>
   </body>
 </html>

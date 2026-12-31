@@ -15,6 +15,7 @@ const sessionKey = "wild-calculation-access";
 const passwordKey = "wild-calculation-password";
 const fixedExpensesKey = "wild-fixed-expenses-v2";
 const passwordHash = "bc105b6a1dfce9b5ad6a2e9b9f9dad98888a6f0e6bff7d64bee58eb3d59d1279";
+const calculationConfig = window.wildCalculationConfig;
 
 const constants = {
   confirmedGuests: 0,
@@ -33,8 +34,6 @@ const constants = {
     { id: "gin", name: "Zwei Gin-Flaschen", note: "Optional", amount: 35, included: false },
     { id: "osborne", name: "Osborne zusätzlich", note: "Optional", amount: 18, included: false }
   ],
-  variableFoodCostPerGuest: 3.195,
-  variableDrinkCostPerGuest: 5.72,
   bidWeights: []
 };
 let fixedExpenses = loadFixedExpenses();
@@ -212,13 +211,23 @@ function expectedAdditionalIncome(additionalGuests) {
   return additionalGuests * expectedBid;
 }
 
-function variableCostForGuests(foodGuests, drinkGuests) {
-  const foodCost = foodGuests * constants.variableFoodCostPerGuest;
-  const beerCost = drinkGuests * 3.15;
-  const wineCost = drinkGuests * 1.32;
-  const mixerCost = drinkGuests * 1.25;
-  const drinkCost = beerCost + wineCost + mixerCost;
-  return { total: foodCost + drinkCost, foodCost, drinkCost, beerCost, wineCost, mixerCost };
+function foodBillTotals() {
+  const bill = calculationConfig.foodBill;
+  const net = bill.items.reduce((sum, item) => sum + item.netAmount, 0);
+  const gross = Math.round(net * (1 + bill.vatRate) * 100) / 100;
+  return { net, vat: gross - net, gross };
+}
+
+function drinkCostPerGuest() {
+  return calculationConfig.beverages.reduce(
+    (sum, beverage) => sum + beverage.quantityPerGuest * beverage.unitPrice, 0
+  );
+}
+
+function variableCostForGuests(drinkGuests) {
+  const foodCost = foodBillTotals().gross;
+  const drinkCost = drinkGuests * drinkCostPerGuest();
+  return { total: foodCost + drinkCost, foodCost, drinkCost };
 }
 
 function model(additionalGuests) {
@@ -226,8 +235,8 @@ function model(additionalGuests) {
   const includedPendingFoodGuests = pendingToggle.checked ? constants.pendingFoodGuests : 0;
   const baseIncome = constants.confirmedIncome + (pendingToggle.checked ? constants.pendingIncome : 0);
   const guests = constants.confirmedGuests + includedPendingGuests + additionalGuests;
-  const foodGuests = constants.confirmedFoodGuests + includedPendingFoodGuests + additionalGuests;
-  const variableCosts = variableCostForGuests(foodGuests, guests);
+  const foodGuests = constants.confirmedFoodGuests + includedPendingFoodGuests;
+  const variableCosts = variableCostForGuests(guests);
   const costs = selectedFixedCosts() + variableCosts.total;
   const expectedIncome = baseIncome + expectedAdditionalIncome(additionalGuests);
   return {
@@ -360,41 +369,67 @@ function breakEvenGuests() {
   return null;
 }
 
-function renderShoppingList(foodGuests, drinkGuests) {
-  const items = [
-    { name: "Hähnchen", need: foodGuests * .3, pack: 1, suffix: "Stück", unit: "Stück", packPrice: 7.5 },
-    { name: "Kartoffeln", need: foodGuests * .25, pack: 2.5, suffix: "Säcke", unit: "kg", oneSuffix: "Sack", packLabel: "2,5-kg-Sack", packPrice: 3 },
-    { name: "Sour Cream", need: foodGuests * .15, pack: 1, suffix: "Becher", unit: "Becher", packPrice: 1.5 },
-    { name: "Butter", need: foodGuests * .015, pack: .25, suffix: "Packs", unit: "kg", oneSuffix: "Pack", packLabel: "250-g-Pack", packPrice: 2 },
-    { name: "Tacos", need: foodGuests * 1.5, pack: 12, suffix: "Packs", unit: "Stück", oneSuffix: "Pack", packLabel: "12er-Pack", packPrice: 2.4 },
-    { name: "Bier", need: drinkGuests * .7 * 1.5, pack: 5, suffix: "Fässer", unit: "l", oneSuffix: "Fass", packLabel: "5-l-Fass", packPrice: 15 },
-    { name: "Wein", need: drinkGuests * .55 * .3, pack: .75, suffix: "Flaschen", unit: "l", oneSuffix: "Flasche", packLabel: "0,75-l-Flasche", packPrice: 6 },
-    { name: "Cola", need: drinkGuests * .75 / 3, pack: 1.5, minimumPacks: 6, suffix: "Flaschen", unit: "l", oneSuffix: "Flasche", packLabel: "1,5-l-Flasche · mindestens 6er-Pack", packPrice: 2.25 },
-    { name: "Tonic Water", need: drinkGuests * .75 / 3, pack: 1, suffix: "Flaschen", unit: "l", oneSuffix: "Flasche", packLabel: "1-l-Flasche", packPrice: 2 },
-    { name: "Sprite", need: drinkGuests * .75 / 3, pack: 1.5, suffix: "Flaschen", unit: "l", oneSuffix: "Flasche", packLabel: "1,5-l-Flasche", packPrice: 2.25 },
-    { name: "Condiments-Paket", need: foodGuests ? 1 : 0, pack: 1, suffix: "Paket", unit: "Paket", oneSuffix: "Paket", packLabel: "Bacon, Schnittlauch, Salsa & Rotkohl", packPrice: 20 }
-  ];
-
+function renderShoppingList(drinkGuests) {
   const list = document.querySelector("#shopping-list");
   list.replaceChildren();
   document.querySelector("#shopping-list-guests").textContent =
-    `Für ${foodGuests} Essen-Gäste und ${drinkGuests} Getränk-Gäste aufrunden`;
+    `Für ${drinkGuests} Getränk-Gäste · Essen bereits gekauft`;
 
-  items.forEach((item) => {
-    const packs = Math.max(item.minimumPacks || 0, Math.ceil(item.need / item.pack));
+  calculationConfig.beverages.forEach((item) => {
+    const quantityNeeded = drinkGuests * item.quantityPerGuest;
     const row = document.createElement("div");
     row.className = "shopping-item";
     const label = document.createElement("span");
     label.textContent = item.name;
     const need = document.createElement("small");
-    need.textContent = `Bedarf: ${decimal.format(item.need)} ${item.unit} · ${item.packLabel || `${item.pack} ${item.unit} je Packung`}`;
+    need.textContent = `Pro Gast: ${item.label}`;
     label.append(need);
     const quantity = document.createElement("strong");
-    const cost = packs * (item.packPrice || 0);
-    quantity.innerHTML = `${packs} ${packs === 1 && item.oneSuffix ? item.oneSuffix : item.suffix}<small>${euro.format(cost)}</small>`;
+    quantity.textContent = `${decimal.format(quantityNeeded)} ${item.unit}`;
+    const cost = document.createElement("small");
+    cost.textContent = euro.format(quantityNeeded * item.unitPrice);
+    quantity.append(cost);
     row.append(label, quantity);
     list.append(row);
   });
+}
+
+function renderCostBreakdown() {
+  const bill = calculationConfig.foodBill;
+  const totals = foodBillTotals();
+  const foodGuests = constants.confirmedFoodGuests + constants.pendingFoodGuests;
+  const foodPerGuest = foodGuests ? totals.gross / foodGuests : null;
+  const container = document.querySelector(".variable-cost-list");
+  const drinkHeading = document.querySelector("#drink-cost-heading");
+  const note = container.querySelector(".details-note");
+  container.querySelectorAll(".variable-cost-entry").forEach((row) => row.remove());
+
+  document.querySelector("#food-bill-net").textContent = euro.format(totals.net);
+  document.querySelector("#food-bill-vat").textContent = euro.format(totals.vat);
+  document.querySelector("#food-bill-gross").textContent = euro.format(totals.gross);
+  document.querySelector("#food-bill-guest-count").textContent = String(foodGuests);
+  document.querySelector("#food-cost-per-guest").textContent =
+    foodPerGuest === null ? "—" : euro.format(foodPerGuest);
+  document.querySelector("#drink-cost-per-guest").textContent = euro.format(drinkCostPerGuest());
+
+  const addRow = (name, amount, before) => {
+    const row = document.createElement("p");
+    row.className = "variable-cost-entry";
+    const label = document.createElement("span");
+    label.textContent = name;
+    const value = document.createElement("strong");
+    value.textContent = amount === null ? "—" : euro.format(amount);
+    row.append(label, value);
+    container.insertBefore(row, before);
+  };
+
+  bill.items.forEach((item) => {
+    const grossAmount = item.netAmount * totals.gross / totals.net;
+    addRow(item.name, foodGuests ? grossAmount / foodGuests : null, drinkHeading);
+  });
+  calculationConfig.beverages.forEach((item) =>
+    addRow(`${item.name} · ${item.label}`, item.quantityPerGuest * item.unitPrice, note)
+  );
 }
 
 function update() {
@@ -411,20 +446,20 @@ function update() {
     `${constants.confirmedGuests} bestätigt + ${includedPendingGuests} pending + ${additionalGuests} zusätzlich`;
   document.querySelector("#expected-income").textContent = euro.format(calculation.expectedIncome);
   document.querySelector("#expected-costs").textContent = euro.format(calculation.costs);
-  const averageVariableCost =
-    constants.variableFoodCostPerGuest + constants.variableDrinkCostPerGuest;
+  const foodGuests = constants.confirmedFoodGuests + constants.pendingFoodGuests;
+  const foodPerGuest = foodGuests ? euro.format(foodBillTotals().gross / foodGuests) : "—";
   document.querySelector("#variable-cost-summary").textContent =
-    `Variable Kosten · Essen ${euro.format(constants.variableFoodCostPerGuest)} + Getränke ${euro.format(constants.variableDrinkCostPerGuest)} pro 19:30-Gast`;
+    `Kosten · Essen ${foodPerGuest} pro 19:30-Gast + Getränke ${euro.format(drinkCostPerGuest())} pro Gast`;
   const expectedBid = constants.bidWeights.reduce(
     (sum, bid) => sum + bid.amount * bid.weight,
     0
   );
   document.querySelector("#expected-contribution").textContent =
-    euro.format(expectedBid - averageVariableCost);
+    euro.format(expectedBid - drinkCostPerGuest());
   const fixedCosts = selectedFixedCosts();
   document.querySelector("#fixed-expense-total").textContent = euro.format(fixedCosts);
   document.querySelector("#details-fixed-costs").textContent = euro.format(fixedCosts);
-  renderShoppingList(calculation.foodGuests, calculation.drinkGuests);
+  renderShoppingList(calculation.drinkGuests);
   document.querySelector("#expected-result").textContent = formatSignedEuro(calculation.result);
   document.querySelector("#loss-probability").textContent = percent.format(probabilities.loss);
   document.querySelector("#break-even-probability").textContent = percent.format(probabilities.breakEven);
@@ -492,6 +527,7 @@ async function loadRegistrations() {
     payload.dataSource === "local"
       ? "Lokale Testdaten · Im Deployment werden die echten D1-Anmeldungen angezeigt"
       : "Live synchronisiert · Änderungen an Anmeldungen werden direkt übernommen";
+  renderCostBreakdown();
   update();
 }
 
